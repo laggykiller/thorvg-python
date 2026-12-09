@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional
 
 from .animation import Animation
 from .base import AnimationPointer, PaintPointer, Result, SaverPointer
@@ -18,7 +18,7 @@ class Saver:
     Once it's successfully exported to a file, it can be recreated using the Picture module.
     """
 
-    def __init__(self, engine: Engine, saver: Optional[SaverPointer] = None):
+    def __init__(self, engine: Engine, saver: SaverPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if saver is None:
@@ -54,7 +54,6 @@ class Saver:
         :param bool quality: If ``true`` then compress data if possible.
 
         :return:
-            - Result.INVALID_ARGUMENT A ``None`` passed as the argument.
             - Result.INSUFFICIENT_CONDITION Currently saving other resources.
             - Result.NOT_SUPPORTED Trying to save a file with an unknown extension or in an unsupported format.
             - Result.UNKNOWN An empty paint is to be saved.
@@ -100,7 +99,6 @@ class Saver:
         :param int fps: The frames per second for the animation. If ``0``, the default fps is used.
 
         :return:
-            - Result.INVALID_ARGUMENT A ``None`` passed as the argument.
             - Result.INSUFFICIENT_CONDITION Currently saving other resources or animation has no frames.
             - Result.NOT_SUPPORTED Trying to save a file with an unknown extension or in an unsupported format.
             - Result.UNKNOWN Unknown if attempting to save an empty paint.
@@ -141,9 +139,7 @@ class Saver:
         Thus, if you wish to have a benefit of it, you must call Saver.sync() after the Saver.save() in the proper delayed time.
         Otherwise, you can call Saver.sync() immediately.
 
-        :return:
-            - Result.INVALID_ARGUMENT A ``None`` passed as the argument.
-            - Result.INSUFFICIENT_CONDITION No saving task is running.
+        :return: Result.INSUFFICIENT_CONDITION No saving task is running.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -161,7 +157,6 @@ class Saver:
     def _del(self) -> Result:
         """Deletes the given SaverPointer object.
 
-        :return: Result.INVALID_ARGUMENT An invalid SaverPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_saver_del.argtypes = [

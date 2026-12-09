@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import ctypes
 from enum import IntEnum
 
@@ -28,7 +27,7 @@ class GradientPointer(ctypes.c_void_p):
     """A structure representing a gradient fill of a PaintPointer object.
 
     .. note::
-        You should use ``LinearGradient`` or ``RadialGradient`` class instead.
+        You should use ``LinearGradient``, ``RadialGradient`` or ``ConicGradient`` class instead.
     """
 
 
@@ -53,6 +52,14 @@ class AccessorPointer(ctypes.c_void_p):
 
     .. note::
         You should use ``Accessor`` class instead
+    """
+
+
+class VideoPointer(ctypes.c_void_p):
+    """A structure representing a video playback controller object.
+
+    .. note::
+        You should use ``Video`` class instead
     """
 
 
@@ -84,6 +91,9 @@ class Result(IntEnum):
     #: The value returned in case of choosing unsupported engine features(options).
     NOT_SUPPORTED = 5
 
+    #: The value returned when an underlying system operation fails. (Experimental API)
+    SYSTEM_ERROR = 6
+
     #: The value returned in all other cases.
     UNKNOWN = 255
 
@@ -103,11 +113,11 @@ class Colorspace(IntEnum):
     """
 
     #: The channels are joined in the order: alpha, blue, green, red.
-    #: Colors are alpha-premultiplied. (a << 24 | b << 16 | g << 8 | r)
+    #: Colors are alpha-premultiplied.
     ABGR8888 = 0
 
     #: The channels are joined in the order: alpha, red, green, blue.
-    #: Colors are alpha-premultiplied. (a << 24 | r << 16 | g << 8 | b)
+    #: Colors are alpha-premultiplied.
     ARGB8888 = 1
 
     #: The channels are joined in the order: alpha, blue, green, red.
@@ -117,6 +127,17 @@ class Colorspace(IntEnum):
     #: The channels are joined in the order: alpha, red, green, blue.
     #: Colors are un-alpha-premultiplied.
     ARGB8888S = 3
+
+    #: Single channel, 1 byte per pixel 8-bit grayscale.
+    GRAYSCALE8 = 4
+
+    #: 32-bit opaque color in the order: unused, blue, green, red.
+    #: (Experimental API)
+    XBGR8888 = 5
+
+    #: 32-bit opaque color in the order: unused, red, green, blue.
+    #: (Experimental API)
+    XRGB8888 = 6
 
     #: Unknown channel data. This is reserved for an initial ColorSpace value.
     UNKNOWN = 255
@@ -130,7 +151,7 @@ class EngineOption(IntEnum):
     """Enumeration to specify rendering engine behavior.
 
     .. note::
-        The availability or behavior of ``EngineMethod.SMART_RENDER`` may vary depending on platform or backend support.
+        The availability or behavior of ``EngineOption.SMART_RENDER`` may vary depending on platform or backend support.
         It attempts to optimize rendering performance by updating only the regions  of the canvas that have
         changed between frames (partial redraw). This can be highly effective in scenarios  where most of the
         canvas remains static and only small portions are updated—such as simple animations or GUI interactions.
@@ -151,6 +172,10 @@ class EngineOption(IntEnum):
 
     #: Enables automatic partial (smart) rendering optimizations.
     SMART_RENDER = 2
+
+    #: Disables anti-aliased rendering from the default rendering mode.
+    #: (Experimental API)
+    ALIASED = 3
 
 
 class MaskMethod(IntEnum):
@@ -234,8 +259,10 @@ class BlendMethod(IntEnum):
     #: otherwise (Sa * Da) - 2 * (Da - S) * (Sa - D)
     HARDLIGHT = 8
 
-    #: Same as Overlay but applying pure black or white does not result in pure black or white.
-    #: (1 - 2 * S) * (D ^ 2) + (2 * S * D)
+    #: Darkens or lightens the colors, depending on the source color value.
+    #: If S <= 0.5: D - (1 - 2 * S) * D * (1 - D),
+    #: otherwise: D + (2 * S - 1) * (G(D) - D), where G(D) = ((16 * D - 12) * D + 4) * D if D <= 0.25,
+    #: otherwise sqrt(D).
     SOFTLIGHT = 9
 
     #: Subtracts the bottom layer from the top layer or vice versa, always non-negative.
@@ -246,16 +273,16 @@ class BlendMethod(IntEnum):
     #: S + D - (2 * S * D)
     EXCLUSION = 11
 
-    #: Combine with HSL(Sh + Ds + Dl) then convert it to RGB.
+    #: Uses the hue of the source and the saturation and luminosity of the destination.
     HUE = 12
 
-    #: Combine with HSL(Dh + Ss + Dl) then convert it to RGB.
+    #: Uses the saturation of the source and the hue and luminosity of the destination.
     SATURATION = 13
 
-    #: Combine with HSL(Sh + Ss + Dl) then convert it to RGB.
+    #: Uses the hue and saturation of the source and the luminosity of the destination.
     COLOR = 14
 
-    #: Combine with HSL(Dh + Ds + Sl) then convert it to RGB.
+    #: Uses the luminosity of the source and the hue and saturation of the destination.
     LUMINOSITY = 15
 
     #: Simply adds pixel values of one layer with the other. (S + D)
@@ -282,6 +309,7 @@ class TvgType(IntEnum):
     TEXT = 4  #: A text type paint.
     LINEAR_GRAD = 10  #: A linear gradient type.
     RADIAL_GRAD = 11  #: A radial gradient type.
+    CONIC_GRAD = 12  #: A conic gradient type.
 
     @classmethod
     def from_param(cls, obj: int) -> int:
@@ -397,11 +425,7 @@ class FillRule(IntEnum):
 
 
 class FilterMethod(IntEnum):
-    """Defines the image filtering method used during image scaling or transformation.
-
-    .. note::
-        Experimental API
-    """
+    """Defines the image filtering method used during image scaling or transformation."""
 
     #: Smooth interpolation using surrounding pixels for higher quality.
     BILINEAR = 0
@@ -483,6 +507,23 @@ class Matrix(ctypes.Structure):
         ("e31", ctypes.c_float),
         ("e32", ctypes.c_float),
         ("e33", ctypes.c_float),
+    ]
+
+
+class Region(ctypes.Structure):
+    """A data structure representing an axis-aligned rectangular region.
+
+    The region is defined by its minimum and maximum x and y coordinates.
+
+    .. note::
+        Experimental API
+    """
+
+    _fields_ = [
+        ("xMin", ctypes.c_int32),
+        ("yMin", ctypes.c_int32),
+        ("xMax", ctypes.c_int32),
+        ("yMax", ctypes.c_int32),
     ]
 
 

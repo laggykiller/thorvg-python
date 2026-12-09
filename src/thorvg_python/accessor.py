@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Callable, Optional
+from typing import Callable
 
 from .base import AccessorPointer, PaintPointer, Result
 from .engine import Engine
@@ -16,7 +17,7 @@ class Accessor:
     This module helps to control the scene tree.
     """
 
-    def __init__(self, engine: Engine, accessor: "Optional[AccessorPointer]"):
+    def __init__(self, engine: Engine, accessor: AccessorPointer | None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if accessor is None:
@@ -40,7 +41,6 @@ class Accessor:
     def _del(self) -> Result:
         """Deletes the given accessor object.
 
-        :return: Result.INVALID_ARGUMENT An invalid AccessorPointer.
         :rtype: thorvg_python.base.Result
 
         .. versionadded:: 1.0
@@ -61,11 +61,10 @@ class Accessor:
         while calling func on each and passing the data pointer to this function. When
         func returns false iteration stops and the function returns.
 
-        :param thorvg_python.paint.Paint paint: A PaintPointer to the scene object.
+        :param thorvg_python.paint.Paint paint: The Scene object.
         :param Callable[[thorvg_python.base.PaintPointer, bytes], bool] func: A function pointer to the function that will be execute for each child.
         :param bytes data: A void pointer to data that will be passed to the func.
 
-        :result: INVALID_ARGUMENT An invalid AccessorPointer, PaintPointer, or function pointer.
         :rtype: thorvg_python.base.Result
 
         .. versionadded:: 1.0
@@ -89,7 +88,7 @@ class Accessor:
             data_arr,
         )
 
-    def accessor_generate_id(
+    def generate_id(
         self,
         name: str,
     ) -> int:
@@ -114,7 +113,7 @@ class Accessor:
         self.thorvg_lib.tvg_accessor_generate_id.restype = ctypes.c_uint32
         return self.thorvg_lib.tvg_accessor_generate_id(ctypes.pointer(name_char))
 
-    def accessor_get_name(
+    def get_name(
         self,
         _id: int,
     ) -> str:
@@ -134,9 +133,8 @@ class Accessor:
         .. seealso:: tvg_accessor_set()
         .. seealso:: tvg_picture_set_accessible()
         .. note ::
-            This function is only available within Accessor callbacks registered via @ref tvg_accessor_set().
-        .. note ::
-            Experimental API
+            This function is only available within Accessor callbacks registered via ``Accessor.set()``.
+        .. versionadded: 1.1
         """
         self.thorvg_lib.tvg_accessor_get_name.argtypes = [
             AccessorPointer,

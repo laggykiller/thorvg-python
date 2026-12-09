@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional
 
 from ..base import PaintPointer, Result
 from ..engine import Engine
@@ -17,7 +17,7 @@ class Scene(Paint):
     its children will be affected by the scene world.
     """
 
-    def __init__(self, engine: Engine, scene: Optional[PaintPointer] = None):
+    def __init__(self, engine: Engine, scene: PaintPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if scene is None:
@@ -31,7 +31,7 @@ class Scene(Paint):
         This function allocates and returns a new Scene instance.
         To properly destroy the Scene object, use ``Paint.rel()``.
 
-        :return: A pointer to the newly created Scene object.
+        :return: The newly created Scene object.
         :rtype: thorvg_python.base.PaintPointer
 
         .. seealso:: Paint.rel()
@@ -118,7 +118,7 @@ class Scene(Paint):
 
     def remove(
         self,
-        paint: Optional[Paint],
+        paint: Paint | None,
     ) -> Result:
         """Removes a paint object from the scene.
 
@@ -126,7 +126,7 @@ class Scene(Paint):
         object is specified (i.e., the default ``None`` is used), the function
         performs to clear all paints from the scene.
 
-        :param paint: A pointer to the Paint object to be removed from the scene.
+        :param paint: The Paint object to be removed from the scene.
             If ``None``, remove all the paints from the scene.
 
         :rtype: thorvg_python.base.Result
@@ -180,10 +180,10 @@ class Scene(Paint):
         This function adds a Gaussian blur filter to the scene as a post-processing effect.
         The blur can be applied in different directions with configurable border handling and quality settings.
 
-        :param float sigma: The blur radius (sigma) value. Must be greater than 0.
+        :param float sigma: The blur radius (sigma) value. Must be >= 0.
         :param int direction: Blur direction: 0 = both directions, 1 = horizontal only, 2 = vertical only.
-        :param int border: Border handling method: 0 = duplicate, 1 = wrap.
-        :param int quality: Blur quality level [0 - 100].
+        :param int border: Reserved for border handling. Currently ignored.
+        :param int quality: Visual quality level [0 - 100].
 
         :rtype: thorvg_python.base.Result
 
@@ -202,6 +202,37 @@ class Scene(Paint):
             ctypes.c_double(sigma),
             ctypes.c_int(direction),
             ctypes.c_int(border),
+            ctypes.c_int(quality),
+        )
+
+    def add_effect_motion_blur(
+        self,
+        distance: float,
+        angle: float,
+        quality: int,
+    ) -> Result:
+        """Adds a centered linear motion blur.
+
+        :param float distance: Total blur length in scene-local units. Must be >= 0.
+        :param int angle: Angle in degrees, clockwise from the positive X axis. The scene transform applies to the blur vector.
+        :param int quality: Visual quality level [0 - 100].
+
+        :rtype: thorvg_python.base.Result
+
+        .. note::
+            Experimental API
+        """
+        self.thorvg_lib.tvg_scene_add_effect_motion_blur.argtypes = [
+            PaintPointer,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_int,
+        ]
+        self.thorvg_lib.tvg_scene_add_effect_motion_blur.restype = Result
+        return self.thorvg_lib.tvg_scene_add_effect_motion_blur(
+            self._paint,
+            ctypes.c_double(distance),
+            ctypes.c_double(angle),
             ctypes.c_int(quality),
         )
 

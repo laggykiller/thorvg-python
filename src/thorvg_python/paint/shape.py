@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional, Sequence, Tuple, Union
+from typing import Sequence
 
 from ..base import (
     FillRule,
@@ -15,6 +16,7 @@ from ..base import (
 )
 from ..engine import Engine
 from ..gradient import Gradient
+from ..gradient.conic import ConicGradient
 from ..gradient.linear import LinearGradient
 from ..gradient.radial import RadialGradient
 from . import Paint
@@ -34,7 +36,7 @@ class Shape(Paint):
     It's efficient since the shape path and the stroking path can be shared with each other. It's also convenient when controlling both in one context.
     """
 
-    def __init__(self, engine: Engine, paint: Optional[PaintPointer] = None):
+    def __init__(self, engine: Engine, paint: PaintPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if paint is None:
@@ -58,7 +60,6 @@ class Shape(Paint):
 
         The color, the fill and the stroke properties are retained.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -76,7 +77,6 @@ class Shape(Paint):
         :param float x: The horizontal coordinate of the initial point of the sub-path.
         :param float y: The vertical coordinate of the initial point of the sub-path.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_shape_move_to.argtypes = [
@@ -100,7 +100,6 @@ class Shape(Paint):
         :param float x: The horizontal coordinate of the end-point of the line.
         :param float y: The vertical coordinate of the end-point of the line.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -140,7 +139,6 @@ class Shape(Paint):
         :param float x: The horizontal coordinate of the endpoint of the curve.
         :param float y: The vertical coordinate of the endpoint of the curve.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -173,7 +171,6 @@ class Shape(Paint):
 
         The value of the current point is set to the initial point of the closed sub-path.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -206,8 +203,8 @@ class Shape(Paint):
 
         The rectangle is treated as a new sub-path - it is not connected with the previous sub-path.
 
-        The value of the current point is set to (``x`` + ``rx``, ``y``) - in case ``rx`` is greater
-        than ``w/2`` the current point is set to (``x`` +  ``w/2``, ``y``)
+        The value of the current point is set to (``x`` + ``w``, ``y``, ``ry``) - in case ``ry`` is greater
+        than ``h/2`` the current point is set to (``x`` +  ``w``, ``y``, ``h/2``)
 
         :param float x: The horizontal coordinate of the upper-left corner of the rectangle.
         :param float y: The vertical coordinate of the upper-left corner of the rectangle.
@@ -217,7 +214,6 @@ class Shape(Paint):
         :param float ry: The y-axis radius of the ellipse defining the rounded corners of the rectangle.
         :param bool cw: Specifies the path direction: ``true`` for clockwise, ``false`` for counterclockwise.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -268,7 +264,6 @@ class Shape(Paint):
         :param float ry: The y-axis radius of the ellipse.
         :param bool cw: Specifies the path direction: ``true`` for clockwise, ``false`` for counterclockwise.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_shape_append_circle.argtypes = [
@@ -303,7 +298,6 @@ class Shape(Paint):
         :param Sequence[thorvg_python.base.PathCommand] cmds: The array of the commands in the sub-path.
         :param Sequence[thorvg_python.base.PointStruct] pts: The array of the two-dimensional points.
 
-        :return: Result.INVALID_ARGUMENT A ``None`` passed as the argument or ``cmdCnt`` or ``ptsCnt`` equal to zero.
         :rtype: thorvg_python.base.Result
         """
         cmds_arr_type = ctypes.c_uint8 * len(cmds)
@@ -326,12 +320,11 @@ class Shape(Paint):
             ctypes.c_uint32(len(pts)),
         )
 
-    def get_path(self) -> Tuple[Result, Sequence[PathCommand], Sequence[PointStruct]]:
+    def get_path(self) -> tuple[Result, Sequence[PathCommand], Sequence[PointStruct]]:
         """Gets the points values of the path.
 
         The function does not allocate any data, it operates on internal memory. There is no need to free the ``pts`` sequence.
 
-        :return: Result.INVALID_ARGUMENT A ``None`` passed as the argument.
         :rtype: thorvg_python.base.Result
         :return: A sequence of the commands from the path.
         :rtype: Sequence[thorvg_python.base.PathCommand]
@@ -381,7 +374,6 @@ class Shape(Paint):
 
         :param width: The width of the stroke in pixels. Must be positive value. (The default is 0)
 
-        :return: TVG_RESULT_INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -399,10 +391,9 @@ class Shape(Paint):
             ctypes.c_float(width),
         )
 
-    def get_stroke_width(self) -> Tuple[Result, float]:
+    def get_stroke_width(self) -> tuple[Result, float]:
         """Gets the shape's stroke width.
 
-        :return: Result.INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         :return: The stroke width.
         :rtype: float
@@ -428,16 +419,15 @@ class Shape(Paint):
     ) -> Result:
         """Sets the shape's stroke color.
 
-        :param int r: The red color channel value in the range [0 ~ 255]. The default value is 0.
-        :param int g: The green color channel value in the range [0 ~ 255]. The default value is 0.
-        :param int b: The blue color channel value in the range [0 ~ 255]. The default value is 0.
+        :param int r: The red color channel value in the range [0 ~ 255].
+        :param int g: The green color channel value in the range [0 ~ 255].
+        :param int b: The blue color channel value in the range [0 ~ 255].
         :param int a: The alpha channel value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
-            If the stroke width is 0 (default), the stroke will not be visible regardless of the color.
+            If the stroke width is 0 (initial value), the stroke will not be visible regardless of the color.
         .. note::
             Either a solid color or a gradient fill is applied, depending on what was set as last.
 
@@ -460,18 +450,16 @@ class Shape(Paint):
             ctypes.c_uint8(a),
         )
 
-    def get_stroke_color(self) -> Tuple[Result, int, int, int, int]:
+    def get_stroke_color(self) -> tuple[Result, int, int, int, int]:
         """Gets the shape's stroke color.
 
-        :return:
-            - Result.INVALID_ARGUMENT An invalid PaintPointer.
-            - Result.INSUFFICIENT_CONDITION No stroke was set.
+        :return: Result.INSUFFICIENT_CONDITION No stroke was set.
         :rtype: thorvg_python.base.Result
-        :return: The red color channel value in the range [0 ~ 255]. The default value is 0.
+        :return: The red color channel value in the range [0 ~ 255]. The initial value is 0.
         :rtype: int
-        :return: The green color channel value in the range [0 ~ 255]. The default value is 0.
+        :return: The green color channel value in the range [0 ~ 255]. The initial value is 0.
         :rtype: int
-        :return: The blue color channel value in the range [0 ~ 255]. The default value is 0.
+        :return: The blue color channel value in the range [0 ~ 255]. The initial value is 0.
         :rtype: int
         :return: The alpha channel value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque.
         :rtype: int
@@ -498,14 +486,11 @@ class Shape(Paint):
         )
         return result, r.value, g.value, b.value, a.value
 
-    def set_stroke_gradient(self, grad: "Gradient") -> Result:
+    def set_stroke_gradient(self, grad: Gradient) -> Result:
         """Sets the gradient fill of the stroke for all of the figures from the path.
 
         :param thorvg_python.gradient.Gradient grad: The gradient fill.
 
-        :return:
-            - Result.INVALID_ARGUMENT An invalid PaintPointer.
-            - Result.MEMORY_CORRUPTION An invalid GradientPointer or an error with accessing it.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -523,12 +508,11 @@ class Shape(Paint):
             grad._grad,  # type: ignore
         )
 
-    def get_stroke_gradient(self) -> Tuple[Result, Optional[Gradient]]:
+    def get_stroke_gradient(self) -> tuple[Result, Gradient | None]:
         """Gets the gradient fill of the shape's stroke.
 
         The function does not allocate any memory.
 
-        :return: Result.INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         :return: The gradient fill.
         :rtype: Optional[thorvg_python.Gradient]
@@ -548,13 +532,15 @@ class Shape(Paint):
             return result, LinearGradient(self.engine, grad)
         elif grad_type == TvgType.RADIAL_GRAD:
             return result, RadialGradient(self.engine, grad)
+        elif grad_type == TvgType.CONIC_GRAD:
+            return result, ConicGradient(self.engine, grad)
         elif result != Result.SUCCESS:
             return result, None
         else:
             raise RuntimeError(f"Invalid gradient type {grad_type}")
 
     def set_stroke_dash(
-        self, dash_pattern: Optional[Sequence[float]], offset: float
+        self, dash_pattern: Sequence[float] | None, offset: float
     ) -> Result:
         """Sets the shape's stroke dash pattern.
 
@@ -596,12 +582,11 @@ class Shape(Paint):
             self._paint, dash_pattern_ptr, ctypes.c_uint32(cnt), ctypes.c_float(offset)
         )
 
-    def get_stroke_dash(self) -> Tuple[Result, Sequence[float], float]:
+    def get_stroke_dash(self) -> tuple[Result, Sequence[float], float]:
         """Gets the dash pattern of the stroke.
 
         The function does not allocate any memory.
 
-        :return: Result.INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         :return: The array of consecutive pair values of the dash length and the gap length.
         :rtype: Sequence[float]
@@ -640,9 +625,8 @@ class Shape(Paint):
 
         The cap style specifies the shape to be used at the end of the open stroked sub-paths.
 
-        :param thorvg_python.base.StrokeCap cap: The cap style value. The default value is ``StrokeCap.SQUARE``.
+        :param thorvg_python.base.StrokeCap cap: The cap style value. The initial value is ``StrokeCap.SQUARE``.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_shape_set_stroke_cap.argtypes = [
@@ -655,10 +639,9 @@ class Shape(Paint):
             cap,
         )
 
-    def get_stroke_cap(self) -> Tuple[Result, StrokeCap]:
+    def get_stroke_cap(self) -> tuple[Result, StrokeCap]:
         """Gets the stroke cap style used for stroking the path.
 
-        :return: Result.INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         :return: The cap style value.
         :rtype: thorvg_python.base.StrokeCap
@@ -678,9 +661,8 @@ class Shape(Paint):
     def set_stroke_join(self, join: StrokeJoin) -> Result:
         """Sets the join style for stroked path segments.
 
-        :param thorvg_python.base.StrokeJoin join: The join style value. The default value is ``StrokeJoin.BEVEL``.
+        :param thorvg_python.base.StrokeJoin join: The join style value. The initial value is ``StrokeJoin.BEVEL``.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_shape_set_stroke_join.argtypes = [
@@ -693,10 +675,9 @@ class Shape(Paint):
             join,
         )
 
-    def get_stroke_join(self) -> Tuple[Result, StrokeJoin]:
+    def get_stroke_join(self) -> tuple[Result, StrokeJoin]:
         """The function gets the stroke join method
 
-        :return: Result.INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         :return: The join style value.
         :rtype: thorvg_python.base.StrokeJoin
@@ -716,10 +697,10 @@ class Shape(Paint):
     def set_stroke_miterlimit(self, miterlimit: float) -> Result:
         """Sets the stroke miterlimit.
 
-        :param float miterlimit: The miterlimit imposes a limit on the extent of the stroke join when the ``MITER`` join style is set. The default value is 4.
+        :param float miterlimit: The miterlimit imposes a limit on the extent of the stroke join when the ``MITER`` join style is set. The initial value is 4.
 
         :return: Result enumeration
-            INVALID_ARGUMENT An invalid PaintPointer or Unsupported ``miterlimit`` values (less than zero).
+            INVALID_ARGUMENT Unsupported ``miterlimit`` values (less than zero).
         :rtype: thorvg_python.base.Result
 
         .. versionadded:: 0.11
@@ -734,10 +715,9 @@ class Shape(Paint):
             miterlimit,
         )
 
-    def get_stroke_miterlimit(self) -> Tuple[Result, float]:
+    def get_stroke_miterlimit(self) -> tuple[Result, float]:
         """The function gets the stroke miterlimit.
 
-        :return: Result.INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         :return: The stroke miterlimit.
         :rtype: float
@@ -771,7 +751,6 @@ class Shape(Paint):
         :param bool simultaneous: Determines how to trim multiple paths within a single shape. If set to ``true`` (default), trimming is applied simultaneously to all paths;
             Otherwise, all paths are treated as a single entity with a combined length equal to the sum of their individual lengths and are trimmed as such.
 
-        :return: TVG_RESULT_INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. versionadded:: 1.0
@@ -801,12 +780,11 @@ class Shape(Paint):
 
         The parts of the shape defined as inner are colored.
 
-        :param int r The red color channel value in the range [0 ~ 255]. The default value is 0.
-        :param int g: The green color channel value in the range [0 ~ 255]. The default value is 0.
-        :param int b: The blue color channel value in the range [0 ~ 255]. The default value is 0.
-        :param int a The alpha channel value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque. The default value is 0.
+        :param int r The red color channel value in the range [0 ~ 255]. The initial value is 0.
+        :param int g: The green color channel value in the range [0 ~ 255]. The initial value is 0.
+        :param int b: The blue color channel value in the range [0 ~ 255]. The initial value is 0.
+        :param int a The alpha channel value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque. The initial value is 0.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -829,18 +807,17 @@ class Shape(Paint):
             ctypes.c_uint8(a),
         )
 
-    def get_fill_color(self) -> Tuple[Result, int, int, int, int]:
+    def get_fill_color(self) -> tuple[Result, int, int, int, int]:
         """Gets the shape's solid color.
 
-        :return: The red color channel value in the range [0 ~ 255]. The default value is 0.
+        :return: The red color channel value in the range [0 ~ 255]. The initial value is 0.
         :rtype: int
-        :return: The green color channel value in the range [0 ~ 255]. The default value is 0.
+        :return: The green color channel value in the range [0 ~ 255]. The initial value is 0.
         :rtype: int
-        :return: The blue color channel value in the range [0 ~ 255]. The default value is 0.
+        :return: The blue color channel value in the range [0 ~ 255]. The initial value is 0.
         :rtype: int
-        :return: The alpha channel value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque. The default value is 0.
+        :return: The alpha channel value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque. The initial value is 0.
         :rtype: int
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         """
         r = ctypes.c_uint8()
@@ -873,7 +850,6 @@ class Shape(Paint):
 
         :param thorvg_python.base.FillRule rule: The fill rule to apply to the shape.
 
-        :return: TVG_RESULT_INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_shape_set_fill_rule.argtypes = [
@@ -886,7 +862,7 @@ class Shape(Paint):
             ctypes.c_uint32(rule),
         )
 
-    def get_fill_rule(self) -> Tuple[Result, FillRule]:
+    def get_fill_rule(self) -> tuple[Result, FillRule]:
         """Retrieves the current fill rule used by the shape.
 
         This function returns the fill rule, which determines how the interior
@@ -894,7 +870,6 @@ class Shape(Paint):
 
         :return: The current FillRule value of the shape.
         :rtype: thorvg_python.base.FillRule
-        :return: TVG_RESULT_INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         """
         rule = ctypes.c_uint32()
@@ -915,7 +890,6 @@ class Shape(Paint):
 
         :param bool stroke_first: If ``true`` the stroke is rendered before the fill, otherwise the stroke is rendered as the second one (the default option).
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. versionadded:: 0.10
@@ -930,16 +904,13 @@ class Shape(Paint):
             ctypes.c_bool(stroke_first),
         )
 
-    def set_gradient(self, grad: "Gradient") -> Result:
+    def set_gradient(self, grad: Gradient) -> Result:
         """Sets the gradient fill for all of the figures from the path.
 
         The parts of the shape defined as inner are filled.
 
         :param thorvg_python.gradient.Gradient grad: The gradient fill.
 
-        :return:
-            - TVG_RESULT_INVALID_ARGUMENT An invalid PaintPointer.
-            - TVG_RESULT_MEMORY_CORRUPTION An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -956,12 +927,13 @@ class Shape(Paint):
             grad._grad,  # type: ignore
         )
 
-    def get_gradient(self) -> Tuple[Result, Union["LinearGradient", "RadialGradient"]]:
+    def get_gradient(
+        self,
+    ) -> tuple[Result, LinearGradient | RadialGradient | ConicGradient]:
         """Gets the gradient fill of the shape.
 
         The function does not allocate any data.
 
-        :return: Result.INVALID_ARGUMENT An invalid pointer passed as an argument.
         :rtype: thorvg_python.base.Result
         :return: The gradient fill.
         :rtype: thorvg_python.base.GradientPointer
@@ -981,5 +953,7 @@ class Shape(Paint):
             return result, LinearGradient(self.engine, grad)
         elif tvg_type == TvgType.RADIAL_GRAD:
             return result, RadialGradient(self.engine, grad)
+        elif tvg_type == TvgType.CONIC_GRAD:
+            return result, ConicGradient(self.engine, grad)
         else:
             raise RuntimeError(f"Invalid gradient TvgType: {tvg_type}")

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import os
 import platform
 from importlib.util import find_spec
-from typing import TYPE_CHECKING, List, Tuple
+from typing import TYPE_CHECKING
 
 import pytest
 
 import thorvg_python as tvg
 
-PILLOW_LOADED = True if find_spec("PIL") else False
+PILLOW_LOADED = bool(find_spec("PIL"))
 file_dir = os.path.split(__file__)[0]
 ref_dir = os.path.join(file_dir, "ref")
 
@@ -16,7 +18,7 @@ if TYPE_CHECKING:
     from PIL import Image
 
 
-def check_im_same(im: "Image.Image", im_ref_name: str):
+def check_im_same(im: Image.Image, im_ref_name: str):
     from PIL import Image, ImageChops
 
     # im.save(os.path.join(ref_dir, im_ref_name))
@@ -269,10 +271,8 @@ def test_shape_get_path_commands():
 
     result, cmds, pts = shape.get_path()
     assert result is tvg.Result.SUCCESS
-    cmds_list: List[tvg.PathCommand] = []
-    for cmd in cmds:
-        cmds_list.append(cmd)
-    pts_list: List[Tuple[float, float]] = []
+    cmds_list: list[tvg.PathCommand] = list(cmds)
+    pts_list: list[tuple[float, float]] = []
     for pt in pts:
         pts_list.append((pt.x, pt.y))
     assert cmds_list == [
@@ -430,11 +430,13 @@ def _test_gradient(gradient_type: str):
         fill = tvg.LinearGradient(engine)
     elif gradient_type == "radial":
         fill = tvg.RadialGradient(engine)
+    elif gradient_type == "conic":
+        fill = tvg.ConicGradient(engine)
     else:
         raise RuntimeError(f"Invalid gradient_type {gradient_type}")
 
     color_stops_list = [(0, 0, 0, 0, 255), (1, 255, 255, 255, 255)]
-    color_stops: List[tvg.ColorStop] = []
+    color_stops: list[tvg.ColorStop] = []
     for i in color_stops_list:
         color_stops.append(tvg.ColorStop(*i))
     matrix_list = [1, 0, 0, 0, 1, 0, 0, 0, 1]
@@ -444,8 +446,10 @@ def _test_gradient(gradient_type: str):
         assert fill.set(0, 0, 100, 100) == tvg.Result.SUCCESS
     elif isinstance(fill, tvg.RadialGradient):  # type: ignore
         assert fill.set(100, 100, 50, 100, 100, 50) == tvg.Result.SUCCESS
+    elif isinstance(fill, tvg.ConicGradient):  # type: ignore
+        assert fill.set(100, 100, 50) == tvg.Result.SUCCESS
     else:
-        raise RuntimeError(f"Invalid fill type {type(fill)}")
+        raise TypeError(f"Invalid fill type {type(fill)}")
 
     assert fill.set_color_stops(color_stops) == tvg.Result.SUCCESS
     assert fill.set_spread(tvg.StrokeFill.REPEAT) == tvg.Result.SUCCESS
@@ -469,12 +473,15 @@ def _test_gradient(gradient_type: str):
     elif isinstance(fill_out, tvg.RadialGradient):  # type: ignore
         assert fill_out.get() == (tvg.Result.SUCCESS, 100, 100, 50, 100, 100, 50)
         assert isinstance(fill_out.duplicate(), tvg.RadialGradient)
+    elif isinstance(fill_out, tvg.ConicGradient):  # type: ignore
+        assert fill_out.get() == (tvg.Result.SUCCESS, 100, 100, 50)
+        assert isinstance(fill_out.duplicate(), tvg.ConicGradient)
     else:
-        raise RuntimeError(f"Invalid fill_out type {type(fill_out)}")
+        raise TypeError(f"Invalid fill_out type {type(fill_out)}")
 
     color_stops_result, color_stops_out = fill_out.get_color_stops()
     assert color_stops_result == tvg.Result.SUCCESS
-    color_stops_out_list: List[Tuple[float, float, float, float, float]] = []
+    color_stops_out_list: list[tuple[float, float, float, float, float]] = []
     for j in color_stops_out:
         color_stops_out_list.append((j.offset, j.r, j.g, j.b, j.a))
     assert color_stops_list == color_stops_out_list
@@ -506,6 +513,95 @@ def test_gradient_linear():
 
 def test_gradient_radial():
     _test_gradient("radial")
+
+
+def test_gradient_conic():
+    _test_gradient("conic")
+
+
+def test_picture_filter_and_origin():
+    engine = tvg.Engine()
+    picture = tvg.Picture(engine)
+
+    assert picture.set_filter(tvg.FilterMethod.BILINEAR) == tvg.Result.SUCCESS
+    assert picture.set_filter(tvg.FilterMethod.NEAREST) == tvg.Result.SUCCESS
+    assert picture.set_origin(0.25, 0.75) == tvg.Result.SUCCESS
+    assert picture.get_origin() == (tvg.Result.SUCCESS, 0.25, 0.75)
+
+    assert engine.term() == tvg.Result.SUCCESS
+
+
+@pytest.mark.skipif(PILLOW_LOADED is False, reason="Pillow not installed")
+def test_picture_load_pixels():
+    engine = tvg.Engine()
+    canvas = tvg.SwCanvas(engine)
+    canvas.set_target(2, 2)
+
+    # fmt: off
+    pixels = bytes(
+        [
+            255, 0, 0, 255,
+            0, 255, 0, 255,
+            0, 0, 255, 255,
+            255, 255, 255, 255,
+        ]
+    )
+    # fmt: on
+    picture = tvg.Picture(engine)
+    assert (
+        picture.load_pixels(pixels, 2, 2, 2, tvg.Colorspace.ABGR8888, True)
+        == tvg.Result.SUCCESS
+    )
+    assert picture.set_size(2, 2) == tvg.Result.SUCCESS
+    assert canvas.add(picture) == tvg.Result.SUCCESS
+    assert canvas.update() == tvg.Result.SUCCESS
+    assert canvas.draw(True) == tvg.Result.SUCCESS
+    assert canvas.sync() == tvg.Result.SUCCESS
+
+    assert canvas.destroy() == tvg.Result.SUCCESS
+    assert engine.term() == tvg.Result.SUCCESS
+
+
+def test_picture_load_pixels_invalid_arguments():
+    engine = tvg.Engine()
+    picture = tvg.Picture(engine)
+
+    assert (
+        picture.load_pixels(bytes(16), 1, 2, 2, tvg.Colorspace.ABGR8888, True)
+        == tvg.Result.INVALID_ARGUMENT
+    )
+    assert (
+        picture.load_pixels(bytes(16), 2, 0, 2, tvg.Colorspace.ABGR8888, True)
+        == tvg.Result.INVALID_ARGUMENT
+    )
+
+    assert engine.term() == tvg.Result.SUCCESS
+
+
+# def test_video_defaults_and_controls():
+#     engine = tvg.Engine()
+#     video = tvg.Video(engine)
+#     picture = video.get_picture()
+#     assert isinstance(picture, tvg.Picture)
+#     assert picture.load(os.path.join(ref_dir, "test_video.mp4")) == tvg.Result.SUCCESS
+
+#     assert video.set_loop(True) == tvg.Result.SUCCESS
+#     assert video.get_loop() is True
+
+#     assert video.set_mute(True) == tvg.Result.SUCCESS
+#     assert video.get_muted() is True
+
+#     assert video.set_volume(0.5) == tvg.Result.SUCCESS
+#     assert video.get_volume() == 0.5
+
+#     assert video.play() == tvg.Result.SUCCESS
+#     assert video.pause() == tvg.Result.SUCCESS
+#     assert video.stop() == tvg.Result.SUCCESS
+
+#     assert video.get_time() == 0.0
+#     assert video.get_duration() == 0.0
+
+#     assert engine.term() == tvg.Result.SUCCESS
 
 
 def _test_picture_load(test_file: str, ref: str):

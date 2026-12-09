@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 """thorvg-python"""
 
-__version__ = "1.1.3"
+__version__ = "1.1.4"
 
 from .accessor import Accessor  # type: ignore  # noqa: F401
 from .animation import Animation  # type: ignore  # noqa: F401
@@ -29,6 +28,7 @@ from .canvas import Canvas  # type: ignore  # noqa: F401
 from .canvas.sw import SwCanvas  # type: ignore  # noqa: F401
 from .engine import Engine  # type: ignore  # noqa: F401
 from .gradient import Gradient  # type: ignore  # noqa: F401
+from .gradient.conic import ConicGradient  # type: ignore  # noqa: F401
 from .gradient.linear import LinearGradient  # type: ignore  # noqa: F401
 from .gradient.radial import RadialGradient  # type: ignore  # noqa: F401
 from .paint import Paint  # type: ignore  # noqa: F401
@@ -37,3 +37,4 @@ from .paint.scene import Scene  # type: ignore  # noqa: F401
 from .paint.shape import Shape  # type: ignore  # noqa: F401
 from .paint.text import Text  # type: ignore  # noqa: F401
 from .saver import Saver  # type: ignore  # noqa: F401
+from .video import Video  # type: ignore  # noqa: F401

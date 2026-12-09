@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional, Tuple
 
 from ..base import GradientPointer, Result
 from ..engine import Engine
@@ -12,7 +12,7 @@ class LinearGradient(Gradient):
     Linear Gradient API
     """
 
-    def __init__(self, engine: Engine, grad: Optional[GradientPointer] = None):
+    def __init__(self, engine: Engine, grad: GradientPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if grad is None:
@@ -50,7 +50,6 @@ class LinearGradient(Gradient):
         :param float x2: The horizontal coordinate of the second point used to determine the gradient bounds.
         :param float y2: The vertical coordinate of the second point used to determine the gradient bounds.
 
-        :return: Result.INVALID_ARGUMENT An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -75,14 +74,13 @@ class LinearGradient(Gradient):
 
     def get(
         self,
-    ) -> Tuple[Result, float, float, float, float]:
+    ) -> tuple[Result, float, float, float, float]:
         """Gets the linear gradient bounds.
 
         The bounds of the linear gradient are defined as a surface constrained by two parallel lines crossing
         the given points (``x1``, ``y1``) and (``x2``, ``y2``), respectively. Both lines are perpendicular to the line linking
         (``x1``, ``y1``) and (``x2``, ``y2``).
 
-        :return: Result.INVALID_ARGUMENT An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
         :return: The horizontal coordinate of the first point used to determine the gradient bounds.
         :rtype: float

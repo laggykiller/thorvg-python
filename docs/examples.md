@@ -52,5 +52,7 @@ for i in range(int(total_frame)):
     im = canvas.get_pillow()
     ims.append(im)
 
-ims[0].save("test.apng", save_all=True, append_images=ims[1:], duration=frame_duration * 1000)
+ims[0].save(
+    "test.apng", save_all=True, append_images=ims[1:], duration=frame_duration * 1000
+)
 ```

@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional, Tuple
 
 from ..base import GradientPointer, Result
 from ..engine import Engine
@@ -12,7 +12,7 @@ class RadialGradient(Gradient):
     Radial Gradient API
     """
 
-    def __init__(self, engine: Engine, grad: Optional[GradientPointer] = None):
+    def __init__(self, engine: Engine, grad: GradientPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if grad is None:
@@ -55,7 +55,8 @@ class RadialGradient(Gradient):
         :param float fy: The vertical coordinate of the center of the start circle.
         :param float fr: The radius of the start circle.
 
-            TVG_RESULT_INVALID_ARGUMENT An invalid GradientPointer or the radius ``r`` or ``fr`` value is negative.
+        :return: Result.INVALID_ARGUMENT The radius ``r`` or ``fr`` value is negative.
+        :rtype: thorvg_python.base.Result
 
         .. note::
             In case the radius ``r`` is zero, an object is filled with a single color using the last color specified in the specified in the Gradient.set_color_stops().
@@ -91,10 +92,9 @@ class RadialGradient(Gradient):
             ctypes.c_float(fr),
         )
 
-    def get(self) -> Tuple[Result, float, float, float, float, float, float]:
+    def get(self) -> tuple[Result, float, float, float, float, float, float]:
         """The function gets radial gradient attributes.
 
-        :return: Result.INVALID_ARGUMENT An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
         :return: The horizontal coordinate of the center of the bounding circle.
         :rtype: float

@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional, Tuple
 
 from ..base import (
     BlendMethod,
@@ -169,8 +169,7 @@ class Paint:
         .. seealso:: Accessor.generate_id()
         .. seealso:: Paint.set_id()
 
-        .. note::
-            Experimental API
+        .. versionadded:: 1.1
         """
         self.thorvg_lib.tvg_paint_get_id.argtypes = [
             PaintPointer,
@@ -189,8 +188,7 @@ class Paint:
         .. seealso:: Accessor.generate_id()
         .. seealso:: Paint.get_id()
 
-        .. note::
-            Experimental API
+        .. versionadded:: 1.1
         """
         self.thorvg_lib.tvg_paint_set_id.argtypes = [
             PaintPointer,
@@ -202,14 +200,54 @@ class Paint:
             _id,
         )
 
+    def get_data(self) -> ctypes.c_void_p:
+        """Gets the user-defined data associated with the Paint object.
+
+        :return: The user-defined data, or ``null`` if none is set or ``paint`` is invalid.
+
+        .. seealso:: Paint.set_data()
+
+        .. note::
+            Experimental API
+        """
+        self.thorvg_lib.tvg_paint_get_data.argtypes = [
+            PaintPointer,
+        ]
+        self.thorvg_lib.tvg_paint_get_data.restype = ctypes.c_void_p
+        return self.thorvg_lib.tvg_paint_get_data(
+            self._paint,
+        )
+
+    def set_data(self, data: ctypes.c_void_p) -> Result:
+        """Associates user-defined data with the Paint object.
+
+        ThorVG does not interpret or manage the lifetime of this data.
+
+        :param data: The user-defined data to associate with the paint object.
+
+        :rtype: Result
+
+        .. seealso:: Paint.get_data()
+
+        .. note::
+            Experimental API
+        """
+        self.thorvg_lib.tvg_paint_set_data.argtypes = [
+            PaintPointer,
+            ctypes.c_void_p,
+        ]
+        self.thorvg_lib.tvg_paint_set_data.restype = Result
+        return self.thorvg_lib.tvg_paint_set_data(
+            self._paint,
+            data,
+        )
+
     def scale(self, factor: float) -> Result:
         """Scales the given PaintPointer object by the given factor.
 
-        :param float factor: The value of the scaling factor. The default value is 1.
+        :param float factor: The value of the scaling factor. The initial value is 1.
 
-        :return:
-            - Result.INVALID_ARGUMENT An invalid PaintPointer.
-            - Result.INSUFFICIENT_CONDITION in case a custom transform is applied.
+        :return: Result.INSUFFICIENT_CONDITION in case a custom transform is applied.
         :rtype: thorvg_python.base.Result
 
         .. seealso:: Paint.set_transform()
@@ -235,9 +273,7 @@ class Paint:
 
         :param float degree: The value of the rotation angle in degrees.
 
-        :return:
-            - Result.INVALID_ARGUMENT An invalid PaintPointer.
-            - Result.INSUFFICIENT_CONDITION in case a custom transform is applied.
+        :return: Result.INSUFFICIENT_CONDITION in case a custom transform is applied.
         :rtype: thorvg_python.base.Result
 
         .. seealso:: Paint.set_transform()
@@ -265,9 +301,7 @@ class Paint:
         :param float x: The value of the horizontal shift.
         :param float y: The value of the vertical shift.
 
-        :return:
-            - Result.INVALID_ARGUMENT An invalid PaintPointer.
-            - Result.INSUFFICIENT_CONDITION in case a custom transform is applied.
+        :return: Result.INSUFFICIENT_CONDITION in case a custom transform is applied.
         :rtype: thorvg_python.base.Result
 
         .. seealso:: Paint.set_transform()
@@ -309,7 +343,7 @@ class Paint:
 
     def get_transform(
         self,
-    ) -> Tuple[Result, Matrix]:
+    ) -> tuple[Result, Matrix]:
         """Gets the matrix of the affine transformation of the given PaintPointer object.
 
         In case no transformation was applied, the identity matrix is returned.
@@ -339,7 +373,6 @@ class Paint:
 
         :param int opacity: The opacity value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -358,10 +391,9 @@ class Paint:
 
     def get_opacity(
         self,
-    ) -> Tuple[Result, int]:
+    ) -> tuple[Result, int]:
         """Gets the opacity of the given PaintPointer.
 
-        :return: Result.INVALID_ARGUMENT In case a ``None`` is passed as the argument.
         :rtype: thorvg_python.base.Result
         :return: The opacity value in the range [0 ~ 255], where 0 is completely transparent and 255 is opaque.
         :rtype: int
@@ -380,7 +412,7 @@ class Paint:
 
     def duplicate(
         self,
-    ) -> Optional[PaintPointer]:
+    ) -> PaintPointer | None:
         """Duplicates the given PaintPointer object.
 
         Creates a new object and sets its all properties as in the original object.
@@ -416,10 +448,10 @@ class Paint:
 
         :param int x: The x-coordinate of the top-left corner of the test region.
         :param int y: The y-coordinate of the top-left corner of the test region.
-        :param int w: The width of the region to test. Must be greater than 0; defaults to 1.
-        :param int h: The height of the region to test. Must be greater than 0; defaults to 1.
+        :param int w: The width of the region to test. Must be greater than 0.
+        :param int h: The height of the region to test. Must be greater than 0.
 
-        :return: ``true`` if any part of the region intersects the filled area; otherwise, ``false``.
+        :return: ``True`` if any part of the region intersects the filled area; otherwise, ``False``.
 
         .. note::
             To test a single point, set the region size to w = 1, h = 1.
@@ -428,7 +460,8 @@ class Paint:
         .. note::
             This test does not take into account the results of blending or masking.
         .. note::
-            This test does take into account the the hidden paints as well. See ``Paint.set_visible()``.
+            This test does take into account hidden paints as well.
+        .. seealso:: Paint.set_visible()
         .. versionadded:: 1.0
         """
         self.thorvg_lib.tvg_paint_intersects.argtypes = [
@@ -438,7 +471,7 @@ class Paint:
             ctypes.c_int32,
             ctypes.c_int32,
         ]
-        self.thorvg_lib.tvg_paint_intersects.restype = PaintPointer
+        self.thorvg_lib.tvg_paint_intersects.restype = ctypes.c_bool
         return self.thorvg_lib.tvg_paint_intersects(
             self._paint,
             ctypes.c_int32(x),
@@ -447,7 +480,60 @@ class Paint:
             ctypes.c_int32(h),
         )
 
-    def get_aabb(self) -> Tuple[Result, float, float, float, float]:
+    def intersects_region(
+        self,
+        x: int,
+        y: int,
+        w: int,
+        h: int,
+        visible_only: bool,
+    ) -> bool:
+        """Checks whether a given region intersects the filled area of the paint.
+
+        This function determines whether the specified rectangular region—defined by (`x`, `y`, `w`, `h`)—
+        intersects the geometric fill region of the paint object.
+
+        This is useful for hit-testing purposes, such as detecting whether a user interaction (e.g., touch or click)
+        occurs within a painted region.
+
+        The paint must be updated in a Canvas beforehand—typically after the Canvas has been
+        drawn and synchronized.
+
+        :param int x: The x-coordinate of the top-left corner of the test region.
+        :param int y: The y-coordinate of the top-left corner of the test region.
+        :param int w: The width of the region to test. Must be greater than 0.
+        :param int h: The height of the region to test. Must be greater than 0.
+        :param bool visible_only: If ``True``, hidden paints are excluded from the intersection test.
+
+        :return: ``True`` if any part of the region intersects the filled area; otherwise, ``False``.
+
+        .. note::
+            To test a single point, set the region size to w = 1, h = 1.
+        .. note::
+            This test does not take into account the results of blending or masking.
+        .. seealso:: Paint.set_visible()
+        .. note::
+            Experimental API
+        """
+        self.thorvg_lib.tvg_paint_intersects_region.argtypes = [
+            PaintPointer,
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.c_bool,
+        ]
+        self.thorvg_lib.tvg_paint_intersects_region.restype = ctypes.c_bool
+        return self.thorvg_lib.tvg_paint_intersects_region(
+            self._paint,
+            ctypes.c_int32(x),
+            ctypes.c_int32(y),
+            ctypes.c_int32(w),
+            ctypes.c_int32(h),
+            ctypes.c_bool(visible_only),
+        )
+
+    def get_aabb(self) -> tuple[Result, float, float, float, float]:
         """Retrieves the axis-aligned bounding box (AABB) of the paint object in canvas space.
 
         Returns the bounding box of the paint as an axis-aligned bounding box (AABB), with all relevant transformations applied.
@@ -456,9 +542,7 @@ class Paint:
         This bounding box can be used to determine the actual rendered area of the object on the canvas,
         for purposes such as hit-testing, culling, or layout calculations.
 
-        :return:
-            - Result.INVALID_ARGUMENT An invalid ``paint``.
-            - Result.INSUFFICIENT_CONDITION If it failed to compute the bounding box (mostly due to invalid path information).
+        :return: Result.INSUFFICIENT_CONDITION If it failed to compute the bounding box (mostly due to invalid path information).
         :rtype: thorvg_python.base.Result
         :return: The x-coordinate of the upper-left corner of the bounding box.
         :rtype: float
@@ -493,7 +577,7 @@ class Paint:
         )
         return result, x.value, y.value, w.value, h.value
 
-    def get_obb(self) -> Tuple[Result, PointStruct]:
+    def get_obb(self) -> tuple[Result, PointStruct]:
         """Retrieves the object-oriented bounding box (OBB) of the paint object in canvas space.
 
         This function returns the bounding box of the paint, as an oriented bounding box (OBB) after transformations are applied.
@@ -529,7 +613,7 @@ class Paint:
 
     def set_mask_method(
         self,
-        target: "Paint",
+        target: Paint,
         method: MaskMethod,
     ) -> Result:
         """Sets the masking target object and the masking method.
@@ -550,7 +634,7 @@ class Paint:
             self._paint, target._paint, method
         )
 
-    def get_mask_method(self, target: "Paint") -> Tuple[Result, MaskMethod]:
+    def get_mask_method(self, target: Paint) -> tuple[Result, MaskMethod]:
         """Gets the masking target object and the masking method.
 
         :return: Result.INVALID_ARGUMENT A ``None`` is passed as the argument.
@@ -572,16 +656,14 @@ class Paint:
         )
         return result, MaskMethod(method.value)
 
-    def set_clip(self, clipper: "Paint") -> Result:
+    def set_clip(self, clipper: Paint) -> Result:
         """Clip the drawing region of the paint object.
 
         This function restricts the drawing area of the paint object to the specified shape's paths.
 
         :param thorvg_python.paint.Paint clipper: The shape object as the clipper.
 
-        :return:
-            - Result.INVALID_ARGUMENT In case a ``None`` is passed as the argument.
-            - Result.NOT_SUPPORTED If the ``clipper`` type is not Shape.
+        :return: Result.NOT_SUPPORTED If the ``clipper`` type is not Shape.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_paint_set_clip.argtypes = [
@@ -594,7 +676,7 @@ class Paint:
             clipper._paint,
         )
 
-    def get_clip(self) -> "Optional[Paint]":
+    def get_clip(self) -> Paint | None:
         """Get the clipper shape of the paint object.
 
         This function returns the clipper that has been previously set to this paint object.
@@ -616,10 +698,10 @@ class Paint:
         else:
             return None
 
-    def get_parent(self) -> "Optional[Paint]":
+    def get_parent(self) -> Paint | None:
         """Retrieves the parent paint object.
 
-        This function returns a pointer to the parent object if the current paint
+        This function returns the parent object if the current paint
         belongs to one. Otherwise, it returns ``None``.
 
         :return: The parent object if available, otherwise ``None``.
@@ -640,11 +722,10 @@ class Paint:
         else:
             return Paint(self.engine, parent)
 
-    def get_type(self) -> Tuple[Result, TvgType]:
+    def get_type(self) -> tuple[Result, TvgType]:
         """
         Gets the unique value of the paint instance indicating the instance type.
 
-        :return: Result.INVALID_ARGUMENT In case a ``None`` is passed as the argument.
         :rtype: thorvg_python.base.Result
         :return: The unique type of the paint instance type.
         :rtype: thorvg_python.base.TvgType
@@ -670,7 +751,6 @@ class Paint:
 
         :param thorvg_python.base.BlendMethod method: The blending method to be set.
 
-        :return: Result.INVALID_ARGUMENT In case a ``None`` is passed as the argument.
         :rtype: thorvg_python.base.Result
 
         .. versionadded:: 0.15

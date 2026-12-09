@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional, Tuple
 
 from ..base import AnimationPointer, PaintPointer, Result
 from ..engine import Engine
@@ -16,7 +16,7 @@ class Animation:
     The module supports the display and control of animation frames.
     """
 
-    def __init__(self, engine: Engine, animation: Optional[AnimationPointer] = None):
+    def __init__(self, engine: Engine, animation: AnimationPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if animation is None:
@@ -47,7 +47,6 @@ class Animation:
         :param float no: The index of the animation frame to be displayed. The index should be less than the Animation.get_total_frame().
 
         :return:
-            - Result.INVALID_ARGUMENT An invalid AnimationPointer.
             - Result.INSUFFICIENT_CONDITION if the given ``no`` is the same as the current frame value.
             - Result.NOT_SUPPORTED The picture data does not support animations.
         :rtype: thorvg_python.base.Result
@@ -97,10 +96,10 @@ class Animation:
             ),
         )
 
-    def get_frame(self) -> Tuple[Result, float]:
+    def get_frame(self) -> tuple[Result, float]:
         """Retrieves the current frame number of the animation.
 
-        :return: Result.INVALID_ARGUMENT An invalid AnimationPointer or ``no``
+        :return: Result.INVALID_ARGUMENT An invalid ``no`` pointer
         :rtype: thorvg_python.base.Result
         :return: The current frame number of the animation, between 0 and totalFrame() - 1.
         :rtype: float
@@ -122,10 +121,10 @@ class Animation:
         )
         return result, no.value
 
-    def get_total_frame(self) -> Tuple[Result, float]:
+    def get_total_frame(self) -> tuple[Result, float]:
         """Retrieves the total number of frames in the animation.
 
-        :return: Result.INVALID_ARGUMENT An invalid AnimationPointer or ``cnt``.
+        :return: Result.INVALID_ARGUMENT An invalid ``cnt`` pointer.
         :rtype: thorvg_python.base.Result
         :return: The total number of frames in the animation.
         :rtype: float
@@ -149,10 +148,10 @@ class Animation:
         )
         return result, cnt.value
 
-    def get_duration(self) -> Tuple[Result, float]:
+    def get_duration(self) -> tuple[Result, float]:
         """Retrieves the duration of the animation in seconds.
 
-        :return: Result.INVALID_ARGUMENT An invalid AnimationPointer or ``duration``.
+        :return: Result.INVALID_ARGUMENT An invalid ``duration`` pointer.
         :rtype: thorvg_python.base.Result
         :return: The duration of the animation in seconds.
         :rtype: float
@@ -194,7 +193,7 @@ class Animation:
             - Result.INVALID_ARGUMENT If the ``begin`` is higher than ``end``.
 
         .. note::
-            Animation allows a range from 0.0 to the total frame. ``end`` should not be higher than ``begin``.
+            Animation allows a range from 0.0 to the total frame. ``end`` should not be lower than ``begin``.
         .. note::
             If a marker has been specified, its range will be disregarded.
 
@@ -216,12 +215,10 @@ class Animation:
         )
         return result
 
-    def get_segment(self) -> Tuple[Result, float, float]:
+    def get_segment(self) -> tuple[Result, float, float]:
         """Gets the current segment.
 
-        :return:
-            - Result.INSUFFICIENT_CONDITION In case the animation is not loaded.
-            - Result.INVALID_ARGUMENT An invalid AnimationPointer.
+        :return: Result.INSUFFICIENT_CONDITION In case the animation is not loaded.
         :rtype: thorvg_python.base.Result
         :return: segment begin frame.
         :rtype: float
@@ -248,7 +245,6 @@ class Animation:
     def _del(self) -> Result:
         """Deletes the given AnimationPointer object.
 
-        :return: Result.INVALID_ARGUMENT An invalid AnimationPointer.
         :rtype: thorvg_python.base.Result
 
         .. versionadded:: 0.13

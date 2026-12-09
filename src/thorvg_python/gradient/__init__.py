@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional, Sequence, Tuple, cast
+from typing import Sequence, cast
 
 from ..base import ColorStop, GradientPointer, Matrix, Result, StrokeFill, TvgType
 from ..engine import Engine
@@ -16,7 +17,7 @@ class Gradient:
     to specify the gradient bounds and the gradient behavior in case the area defined by the gradient bounds
     is smaller than the area to be filled.
 
-    This is base Gradient class. Please use LinearGradient or RadialGradient for creating
+    This is base Gradient class. Please use LinearGradient, RadialGradient or ConicGradient for creating
     """
 
     def __init__(self, engine: Engine, grad: GradientPointer):
@@ -32,7 +33,6 @@ class Gradient:
 
         :param Sequence[thorvg_python.base.ColorStop] color_stop: An array of ColorStop data structure.
 
-        :return: Result.INVALID_ARGUMENT An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
         """
         color_stop_arr_type = ColorStop * len(color_stop)
@@ -50,12 +50,11 @@ class Gradient:
 
     def get_color_stops(
         self,
-    ) -> Tuple[Result, Sequence[ColorStop]]:
+    ) -> tuple[Result, Sequence[ColorStop]]:
         """Gets the parameters of the colors of the gradient, their position and number
 
         The function does not allocate any memory.
 
-        :return: Result.INVALID_ARGUMENT A ``None`` passed as the argument.
         :rtype: thorvg_python.base.Result
         :return: An array of ColorStop data structure.
         :rtype: Sequence[ColorStop]
@@ -87,7 +86,6 @@ class Gradient:
 
         :param StrokeFill spread: The FillSpread value.
 
-        :return: Result.INVALID_ARGUMENT An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_gradient_set_spread.argtypes = [
@@ -100,10 +98,9 @@ class Gradient:
             spread,
         )
 
-    def get_spread(self) -> Tuple[Result, StrokeFill]:
+    def get_spread(self) -> tuple[Result, StrokeFill]:
         """Gets the FillSpread value of the gradient object.
 
-        :return: Result.INVALID_ARGUMENT A ``None`` passed as the argument.
         :rtype: thorvg_python.base.Result
         :return: The FillSpread value.
         :rtype: StrokeFill
@@ -140,7 +137,7 @@ class Gradient:
             ctypes.pointer(m),
         )
 
-    def get_transform(self) -> Tuple[Result, Matrix]:
+    def get_transform(self) -> tuple[Result, Matrix]:
         """Gets the matrix of the affine transformation of the gradient object.
 
         In case no transformation was applied, the identity matrix is set.
@@ -162,10 +159,9 @@ class Gradient:
         )
         return result, m
 
-    def get_type(self) -> Tuple[Result, TvgType]:
+    def get_type(self) -> tuple[Result, TvgType]:
         """Gets the unique value of the gradient instance indicating the instance type.
 
-        :return: Result.INVALID_ARGUMENT In case a ``None`` is passed as the argument.
         :rtype: thorvg_python.base.Result
         :return: The unique type of the gradient instance type.
         :rtype: thorvg_python.base.TvgType
@@ -185,7 +181,7 @@ class Gradient:
         )
         return result, TvgType(_type.value)
 
-    def duplicate(self) -> Optional["Gradient"]:
+    def duplicate(self) -> Gradient | None:
         """Duplicates the given GradientPointer object.
 
         Creates a new object and sets its all properties as in the original object.
@@ -207,13 +203,16 @@ class Gradient:
             from .radial import RadialGradient
 
             return RadialGradient(self.engine, tvg_gradient)
+        elif type(self).__name__ == "ConicGradient":
+            from .conic import ConicGradient
+
+            return ConicGradient(self.engine, tvg_gradient)
         else:
             raise TypeError(f"Unknown Gradient class {type(self).__name__}")
 
     def _del(self) -> Result:
         """Deletes the given gradient object.
 
-        :return: Result.INVALID_ARGUMENT An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_gradient_del.argtypes = [GradientPointer]

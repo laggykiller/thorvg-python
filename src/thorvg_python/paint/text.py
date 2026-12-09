@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Optional, Tuple
 
 from ..base import (
     GlyphMetrics,
@@ -22,7 +22,7 @@ class Text(Paint):
     A class to represent text objects in a graphical context, allowing for rendering and manipulation of unicode text.
     """
 
-    def __init__(self, engine: Engine, paint: Optional[PaintPointer] = None):
+    def __init__(self, engine: Engine, paint: PaintPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if paint is None:
@@ -36,7 +36,7 @@ class Text(Paint):
         This function allocates and returns a new Text instance.
         To properly destroy the Text object, use ``Paint.rel()``
 
-        :return: A pointer to the newly created Text object.
+        :return: The newly created Text object.
         :rtype: thorvg_python.base.PaintPointer
 
         .. versionadded:: 0.15
@@ -48,7 +48,7 @@ class Text(Paint):
 
     def set_font(
         self,
-        name: Optional[str] = None,
+        name: str | None = None,
     ) -> Result:
         """Sets the font family for the text.
 
@@ -183,8 +183,8 @@ class Text(Paint):
         Otherwise, treat it as an anchor within the text bounds which point of
         the text box is pinned to the paint position.
 
-        :param float x: Horizontal alignment/anchor in [0..1]: 0=left/start, 0.5=center, 1=right/end. (Default is 0)
-        :param float y: Vertical alignment/anchor in [0..1]: 0=top, 0.5=middle, 1=bottom. (Default is 0)
+        :param float x: Horizontal alignment/anchor in [0..1]: 0=left/start, 0.5=center, 1=right/end. (The initial value is 0)
+        :param float y: Vertical alignment/anchor in [0..1]: 0=top, 0.5=middle, 1=bottom. (The initial value is 0)
 
         .. versionadded:: 1.0
 
@@ -209,8 +209,8 @@ class Text(Paint):
         the text may wrap/align inside it. If width/height == 0, the axis is
         unconstrained and ``Text.align()`` acts as an anchor on that axis.
 
-        :param float w: Layout width in user space. Use 0 for no horizontal constraint. (Default is 0)
-        :param float h: Layout height in user space. Use 0 for no vertical constraint. (Default is 0)
+        :param float w: Layout width in user space. Use 0 for no horizontal constraint. (The initial value is 0)
+        :param float h: Layout height in user space. Use 0 for no vertical constraint. (The initial value is 0)
 
         .. note::
             This defines constraints only; alignment/anchoring is controlled by ``align()``.
@@ -238,7 +238,7 @@ class Text(Paint):
         The wrapping mode determines whether text is truncated, wrapped by character or word,
         or adjusted automatically. An ellipsis mode is also available for truncation with "...".
 
-        :param thorvg_python.base.TextWrap mode: The wrapping strategy to apply. Default is ``NONE``.
+        :param thorvg_python.base.TextWrap mode: The wrapping strategy to apply. The initial value is ``NONE``.
 
         .. seealso:: TextWrap
         .. seealso:: Text.line_count()
@@ -265,8 +265,7 @@ class Text(Paint):
         :rtype: int
 
         .. seealso:: Text.wrap_mode()
-        .. note::
-            Experimental API
+        .. versionadded:: 1.1
         """
         self.thorvg_lib.tvg_text_wrap_mode.argtypes = [
             PaintPointer,
@@ -288,11 +287,11 @@ class Text(Paint):
 
         :param float letter: The scale factor for letter spacing.
             Values > 1.0 increase spacing, values < 1.0 decrease it.
-            Must be greater than or equal to 0.0. (default: 1.0)
+            Must be greater than or equal to 0.0. The initial value is 1.0.
 
         :param line: The scale factor for line spacing.
             Values > 1.0 increase line spacing, values < 1.0 decrease it.
-            Must be greater than or equal to 0.0. (default: 1.0)
+            Must be greater than or equal to 0.0. The initial value is 1.0.
 
         .. versionadded:: 1.0
         """
@@ -351,7 +350,7 @@ class Text(Paint):
         This function adds an outline to the text with the specified width and RGB color.
         The outline enhances the visibility of the text by rendering a stroke around its glyphs.
 
-        :param width width: The width of the outline. Must be positive value. (The default is 0)
+        :param width width: The width of the outline. Must be positive value. (The initial value is 0)
         :param int r: Red component of the outline color (0–255).
         :param int g: Green component of the outline color (0–255).
         :param int b: Blue component of the outline color (0–255).
@@ -386,9 +385,9 @@ class Text(Paint):
     ) -> Result:
         """Sets the text solid color.
 
-        :param int r The red color channel value in the range [0 ~ 255]. The default value is 0.
-        :param int g: The green color channel value in the range [0 ~ 255]. The default value is 0.
-        :param int b: The blue color channel value in the range [0 ~ 255]. The default value is 0.
+        :param int r The red color channel value in the range [0 ~ 255]. The initial value is 0.
+        :param int g: The green color channel value in the range [0 ~ 255]. The initial value is 0.
+        :param int b: The blue color channel value in the range [0 ~ 255]. The initial value is 0.
 
         :return: Result.INVALID_ARGUMENT A ``None`` passed as the ``paint`` argument.
         :rtype: thorvg_python.base.Result
@@ -422,9 +421,6 @@ class Text(Paint):
 
         :param thorvg.base.GradientPointer gradient: The linear or radial gradient fill
 
-        :return:
-            - Result.INVALID_ARGUMENT A ``None`` passed as the ``paint`` argument.
-            - Result.MEMORY_CORRUPTION An invalid GradientPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -443,7 +439,7 @@ class Text(Paint):
             gradient._grad,  # type: ignore
         )
 
-    def get_text_metrics(self) -> Tuple[Result, TextMetrics]:
+    def get_text_metrics(self) -> tuple[Result, TextMetrics]:
         """Retrieves the layout metrics of the text object.
 
         Fills the provided `TextMetrics` structure with the font layout values of this text object,
@@ -473,7 +469,7 @@ class Text(Paint):
         )
         return result, metrics
 
-    def get_glyph_metrics(self, ch: str) -> Tuple[Result, GlyphMetrics]:
+    def get_glyph_metrics(self, ch: str) -> tuple[Result, GlyphMetrics]:
         """Retrieves the layout metrics of a glyph in the text object.
 
         Fills the provided @ref Tvg_Glyph_Metrics structure with the horizontal layout values
@@ -516,6 +512,27 @@ class Text(Paint):
         )
         return result, metrics
 
+    def get_length(self) -> int:
+        """Retrieves the number of glyphs in the laid-out text.
+
+        :return: The number of output glyphs, or zero if @p text is NULL or text layout is unavailable.
+
+        .. note::
+            Each displayed Unicode codepoint counts as one glyph, including spaces and missing glyphs.
+            Line breaks and characters omitted by ellipsis are excluded.
+            Dots added for ellipsis are included.
+        .. seealso:: Text.get_text()
+        .. note::
+            Experimental API
+        """
+        self.thorvg_lib.tvg_text_get_length.argtypes = [
+            PaintPointer,
+        ]
+        self.thorvg_lib.tvg_text_get_length.restype = ctypes.c_uint32
+        return self.thorvg_lib.tvg_text_get_length(
+            self._paint,
+        )
+
     def font_load(
         self,
         path: str,
@@ -550,7 +567,7 @@ class Text(Paint):
         self,
         name: str,
         data: bytes,
-        mimetype: Optional[str],
+        mimetype: str | None,
         copy: bool,
     ) -> Result:
         """Loads a scalable font data from a memory block of a given size.

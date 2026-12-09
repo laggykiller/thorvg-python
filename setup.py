@@ -70,14 +70,14 @@ def install_thorvg(arch: str) -> Dict[Any, Any]:
     settings.append(f"arch={arch}")
     settings.append("build_type=Release")
 
-    build.append("missing")
+    if platform.system() == "Linux":
+        build.append("*")
+    else:
+        build.append("missing")
 
     if platform.system() != "Darwin":
         options.append("libwebp/*:with_simd=False")
     options.append("thorvg/*:shared=True")
-    options.append("thorvg/*:with_savers=all")
-    options.append("thorvg/*:with_loaders=all")
-    options.append("thorvg/*:with_bindings=capi")
 
     print("conan cli settings:")
     print("settings: " + str(settings))
@@ -122,7 +122,7 @@ def install_thorvg(arch: str) -> Dict[Any, Any]:
         [
             "conan",
             "export",
-            "--version=1.0.4",
+            "--version=1.1.4",
             "thorvg_conan",
         ]
     )
@@ -141,7 +141,7 @@ def install_thorvg(arch: str) -> Dict[Any, Any]:
             "--deployer=direct_deploy",
             "--format=json",
             "--profile:all=thorvg_python",
-            "--requires=thorvg/1.0.4",
+            "--requires=thorvg/1.1.4",
         ],
         stdout=subprocess.PIPE,
     ).stdout.decode()

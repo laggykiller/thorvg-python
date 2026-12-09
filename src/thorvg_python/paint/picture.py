@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Callable, Optional, Tuple
+from typing import Callable
 
 from ..base import (
     Colorspace,
@@ -20,7 +21,7 @@ class Picture(Paint):
     A module enabling to create and to load an image in one of the supported formats: svg, png, jpg, lottie and raw.
     """
 
-    def __init__(self, engine: Engine, paint: Optional[PaintPointer] = None):
+    def __init__(self, engine: Engine, paint: PaintPointer | None = None):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
         if paint is None:
@@ -52,7 +53,7 @@ class Picture(Paint):
         :param str path: The absolute path to the image file.
 
         :return:
-            - Result.INVALID_ARGUMENT An invalid PaintPointer or an empty ``path``.
+            - Result.INVALID_ARGUMENT An empty ``path``.
             - Result.NOT_SUPPORTED A file with an unknown extension.
         :rtype: thorvg_python.base.Result
         """
@@ -82,14 +83,17 @@ class Picture(Paint):
         when the ``copy`` has ``false``. This means that loading the same data again will not result in duplicate operations
         for the sharable ``data``. Instead, ThorVG will reuse the previously loaded picture data.
 
-        :param bytes data: A pointer to a memory location where the content of the picture raw data is stored.
-        :param int w: The width of the image ``data`` in pixels.
-        :param int h: The height of the image ``data`` in pixels.
+        :param bytes data: The memory block where the raw image data is stored.
+        :param int w: The width of the image in pixels.
+        :param int h: The height of the image in pixels.
         :param thorvg.base.Colorspace cs: Specifies how the 32-bit color values should be interpreted (read/write).
-        :param bool copy: If ``true`` the data are copied into the engine local buffer, otherwise they are not.
+        :param bool copy: If ``True`` the data are copied into the engine's local buffer. If ``False``, the data is not copied.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer or no data are provided or the ``w`` or ``h`` value is zero or less.
+        :return: Result.INVALID_ARGUMENT No data are provided or the ``w`` or ``h`` value is zero or less.
         :rtype: thorvg_python.base.Result
+
+        .. note::
+            ``Colorspace.XBGR8888`` and ``Colorspace.XRGB8888`` overwrite fully covered pixels without alpha blending.
 
         .. versionadded:: 0.9
         """
@@ -113,11 +117,59 @@ class Picture(Paint):
             ctypes.c_bool(copy),
         )
 
+    def load_pixels(
+        self,
+        data: bytes,
+        stride: int,
+        w: int,
+        h: int,
+        cs: Colorspace,
+        user_owned: bool,
+    ) -> Result:
+        """Loads raw image data from memory.
+
+        :param bytes data: A pointer to the raw image data.
+        :param int stride: The number of pixels between the starts of consecutive rows, including padding. Must be at least ``w``.
+        :param int w: The width of the image in pixels.
+        :param int h: The height of the image in pixels.
+        :param thorvg.base.Colorspace cs: Specifies how the 32-bit color values should be interpreted.
+        :param bool user_owned: If ``False``, ownership of ``data`` is transferred to ThorVG, which releases the memory when it is no longer needed. If ``True``, the caller retains ownership and must keep the memory valid while ThorVG uses it.
+
+        :return: Result.INVALID_ARGUMENT Data pointer is null, width or height is zero, stride is less than width, or colorspace is unknown.
+        :rtype: thorvg_python.base.Result
+
+        .. warning::
+            Transferred memory must be allocated with malloc() or a compatible allocator.
+
+        .. versionadded:: 1.2
+        """
+        data_arr_type = ctypes.c_uint32 * int(len(data) / 4)
+        data_arr = data_arr_type.from_buffer_copy(data)
+        self.thorvg_lib.tvg_picture_load_pixels.argtypes = [
+            PaintPointer,
+            ctypes.POINTER(data_arr_type),
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_uint8,
+            ctypes.c_bool,
+        ]
+        self.thorvg_lib.tvg_picture_load_pixels.restype = Result
+        return self.thorvg_lib.tvg_picture_load_pixels(
+            self._paint,
+            ctypes.pointer(data_arr),
+            ctypes.c_uint32(stride),
+            ctypes.c_uint32(w),
+            ctypes.c_uint32(h),
+            cs,
+            ctypes.c_bool(user_owned),
+        )
+
     def load_data(
         self,
         data: bytes,
         mimetype: str,
-        rpath: Optional[str],
+        rpath: str | None,
         copy: bool,
     ) -> Result:
         """Loads a picture data from a memory block of a given size.
@@ -131,9 +183,7 @@ class Picture(Paint):
         :param Optional[str] rpath: A resource directory path, if the ``data`` needs to access any external resources.
         :param bool copy: If ``true`` the data are copied into the engine local buffer, otherwise they are not.
 
-        :return:
-            - Result.INVALID_ARGUMENT In case a ``None`` is passed as the argument or the ``size`` is zero or less.
-            - Result.NOT_SUPPORTED A file with an unknown extension.
+        :return: Result.NOT_SUPPORTED A file with an unknown extension.
         :rtype: thorvg_python.base.Result
 
         .. warning::
@@ -177,32 +227,37 @@ class Picture(Paint):
         self,
         resolver: Callable[[PaintPointer, ctypes.c_char_p, ctypes.c_void_p], bool],
         data: bytes,
+        fallback: bool,
     ) -> Result:
-        """Sets the asset resolver callback for handling external resources (e.g., images and fonts).
+        """Sets the asset resolver callback for external images and fonts.
 
-        This callback is invoked when an external asset reference (such as an image source or file path)
-        is encountered in a Picture object. It allows the user to provide a custom mechanism for loading
-        or substituting assets, such as loading from an external source or a virtual filesystem.
+        The callback allows the user to load assets from an external source or a virtual filesystem,
+        or provide a substitute. Set ``fallback`` to ``True`` to invoke it only when internal resolution fails,
+        or ``False`` to invoke it before internal resolution.
 
         :param Callable[[thorvg_python.base.PaintPointer, ctypes.c_char_p, ctypes.c_void_p], bool] resolver:
             A user-defined function that handles the resolution of asset paths.
-            The function should return ``true`` if the asset was successfully resolved by the user, or ``false`` if it was not.
+            The function should return ``True`` if the asset was successfully resolved by the user, or ``False`` if it was not.
         :param bytes data:
             A pointer to user-defined data that will be passed to the callback each time it is invoked.
             This can be used to maintain context or access external resources.
+        :param bool fallback:
+            If ``True``, invoke the callback only after internal resolution fails.
+            If ``False``, invoke it first and attempt internal resolution only if it returns ``False``.
 
-        :return:
-            - Result.INVALID_ARGUMENT A ``None`` passed as the ``picture`` argument.
-            - Result.INSUFFICIENT_CONDITION If the ``picture`` is already loaded.
         :rtype: thorvg_python.base.Result
 
         .. note::
-            This function must be called before ``Picture.load()``
-            Setting the resolver after loading will have no effect on asset resolution for that asset.
+            This function must be called before loading the picture.
         .. note::
-            If ``false`` is returned by ``resolver``, ThorVG will attempt to resolve the resource using its internal resolution mechanism as a fallback.
+            Available embedded image and font data is loaded internally without invoking the callback.
         .. note::
-            To unset the resolver, pass ``None`` as the ``resolver`` parameter.
+            ``src`` identifies the asset to resolve, such as an image path, a font path, or a font name.
+            Font names are prefixed with "name:" (e.g., "name:FreeSans-Medium") to distinguish them from paths.
+        .. note::
+            For fonts, if neither the callback nor internal resolution succeeds, ThorVG attempts to use an available font.
+        .. note::
+            To unset the resolver before loading, pass @c nullptr as the @p resolver parameter.
         .. note::
             Experimental API
 
@@ -215,12 +270,14 @@ class Picture(Paint):
             PaintPointer,
             PictureAssetResolverType,
             data_arr_type,
+            ctypes.c_bool,
         ]
         self.thorvg_lib.tvg_picture_set_asset_resolver.restype = Result
         return self.thorvg_lib.tvg_picture_set_asset_resolver(
             self._paint,
             PictureAssetResolverType(resolver),
             data_arr,
+            fallback,
         )
 
     def set_size(
@@ -236,7 +293,6 @@ class Picture(Paint):
         :param float w: A new width of the image in pixels.
         :param float h: A new height of the image in pixels.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         """
         self.thorvg_lib.tvg_picture_set_size.argtypes = [
@@ -251,10 +307,9 @@ class Picture(Paint):
             ctypes.c_float(h),
         )
 
-    def get_size(self) -> Tuple[Result, float, float]:
+    def get_size(self) -> tuple[Result, float, float]:
         """Gets the size of the loaded picture.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
         :return: A width of the image in pixels.
         :rtype: float
@@ -295,7 +350,6 @@ class Picture(Paint):
         :param x: The normalized x-coordinate of the origin point (range: 0.0f to 1.0f).
         :param y: The normalized y-coordinate of the origin point (range: 0.0f to 1.0f).
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -322,13 +376,12 @@ class Picture(Paint):
             ctypes.c_float(y),
         )
 
-    def get_origin(self) -> Tuple[Result, float, float]:
+    def get_origin(self) -> tuple[Result, float, float]:
         """Gets the normalized origin point of the Picture object.
 
         This method retrieves the current origin point of the Picture, expressed
         in normalized coordinates relative to the picture’s bounds.
 
-        :return: Result.INVALID_ARGUMENT An invalid PaintPointer.
         :rtype: thorvg_python.base.Result
 
         .. seealso:: Picture.set_origin()
@@ -336,26 +389,26 @@ class Picture(Paint):
         """
         x = ctypes.c_float()
         y = ctypes.c_float()
-        self.thorvg_lib.tvg_picture_get_size.argtypes = [
+        self.thorvg_lib.tvg_picture_get_origin.argtypes = [
             PaintPointer,
             ctypes.POINTER(ctypes.c_float),
             ctypes.POINTER(ctypes.c_float),
         ]
-        self.thorvg_lib.tvg_picture_get_size.restype = Result
-        result = self.thorvg_lib.tvg_picture_get_size(
+        self.thorvg_lib.tvg_picture_get_origin.restype = Result
+        result = self.thorvg_lib.tvg_picture_get_origin(
             self._paint,
             ctypes.pointer(x),
             ctypes.pointer(y),
         )
         return result, x.value, y.value
 
-    def get_paint(self, _id: int) -> Optional[Paint]:
+    def get_paint(self, _id: int) -> Paint | None:
         """Retrieve a paint object from the Picture scene by its Unique ID.
 
         This function searches for a paint object within the Picture scene that matches the provided ``id``.
 
         :param int _id: The Unique ID of the paint object.
-        :return: A pointer to the paint object that matches the given identifier, or ``None`` if no matching paint object is found.
+        :return: The paint object that matches the given identifier, or ``None`` if no matching paint object is found.
         :rtype: thorvg_python.base.PaintPointer
 
         .. note::
@@ -378,6 +431,31 @@ class Picture(Paint):
         else:
             return None
 
+    def set_filter(self, method: FilterMethod) -> Result:
+        """Sets the image filtering method for rendering this picture.
+
+        Specifies how the image data should be filtered when it is scaled or transformed
+        during rendering. This affects the visual quality and performance of the output.
+
+        :param thorvg_python.base.FilterMethod method:
+            The filtering method to apply. The initial value is ``thorvg_python.base.FilterMethod.BILINEAR``
+
+        :return: Result
+        :rtype: thorvg_python.base.Result
+
+        .. seealso:: FilterMethod
+        .. versionadded: 1.1
+        """
+        self.thorvg_lib.tvg_picture_set_filter.argtypes = [
+            PaintPointer,
+            ctypes.c_uint8,
+        ]
+        self.thorvg_lib.tvg_picture_set_filter.restype = Result
+        result = self.thorvg_lib.tvg_picture_set_filter(
+            self._paint, ctypes.c_uint8(method)
+        )
+        return result
+
     def set_accessible(self, accessible: bool) -> Result:
         """Enable or disable accessible mode for a Picture.
 
@@ -393,7 +471,7 @@ class Picture(Paint):
         .. seealso:: Accessor.generate_id()
         .. seealso:: Accessor.get_name()
         .. seealso:: Picture.get_paint()
-        .. versionadded: 1.0
+        .. versionadded: 1.1
         """
         self.thorvg_lib.tvg_picture_set_accessible.argtypes = [
             PaintPointer,
@@ -403,31 +481,5 @@ class Picture(Paint):
         result = self.thorvg_lib.tvg_picture_set_accessible(
             self._paint,
             ctypes.c_bool(accessible),
-        )
-        return result
-
-    def set_filter(self, method: FilterMethod) -> Result:
-        """Sets the image filtering method for rendering this picture.
-
-        Specifies how the image data should be filtered when it is scaled or transformed
-        during rendering. This affects the visual quality and performance of the output.
-
-        :param thorvg_python.base.FilterMethod method:
-            The filtering method to apply. Default is thorvg_python.base.FilterMethod.BILINEAR
-
-        :return: Result
-        :rtype: thorvg_python.base.Result
-
-        .. seealso:: FilterMethod
-        .. note::
-            Experimental API
-        """
-        self.thorvg_lib.tvg_picture_set_filter.argtypes = [
-            PaintPointer,
-            ctypes.c_uint8,
-        ]
-        self.thorvg_lib.tvg_picture_set_filter.restype = Result
-        result = self.thorvg_lib.tvg_picture_set_filter(
-            self._paint, ctypes.c_uint8(method)
         )
         return result

@@ -111,6 +111,7 @@ jobs:
           -v $(pwd):/${GITHUB_WORKSPACE} \
           -w ${GITHUB_WORKSPACE} \
           --platform linux/${{matrix.plat}} \
+          --security-opt seccomp=unconfined \
           quay.io/pypa/manylinux2014_${{matrix.arch}} \
           /bin/bash -c \
           'scl enable devtoolset-10 "

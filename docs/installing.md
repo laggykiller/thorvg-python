@@ -1,8 +1,7 @@
 # Installing
 
 Note that thorvg is included in the wheel package, you need not install libthorvg.
-Version bundled is the version available on [Conan](https://conan.io/center/recipes/thorvg)
-(Currently 1.0.4)
+Currently bundling ThorVG 1.1.4
 
 To install, run the following:
 ```bash

@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import TYPE_CHECKING, Optional, Tuple
+from typing import TYPE_CHECKING
 
 from ..base import CanvasPointer, Colorspace, EngineOption, Result
 from ..engine import Engine
@@ -21,15 +22,15 @@ class SwCanvas(Canvas):
         self,
         engine: Engine,
         op: EngineOption = EngineOption.DEFAULT,
-        canvas: Optional[CanvasPointer] = None,
+        canvas: CanvasPointer | None = None,
     ):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
-        self.buffer_arr: Optional[ctypes.Array[ctypes.c_uint32]] = None
-        self.w: Optional[int] = None
-        self.h: Optional[int] = None
-        self.stride: Optional[int] = None
-        self.cs: Optional[Colorspace] = None
+        self.buffer_arr: ctypes.Array[ctypes.c_uint32] | None = None
+        self.w: int | None = None
+        self.h: int | None = None
+        self.stride: int | None = None
+        self.cs: Colorspace | None = None
         if canvas is None:
             self._canvas = self._create(op)
         else:
@@ -59,9 +60,9 @@ class SwCanvas(Canvas):
         self,
         w: int,
         h: int,
-        stride: Optional[int] = None,
+        stride: int | None = None,
         cs: Colorspace = Colorspace.ABGR8888,
-    ) -> Tuple[Result, ctypes.Array[ctypes.c_uint32]]:
+    ) -> Result:
         """Sets the buffer used in the rasterization process and defines the used colorspace.
 
         For optimisation reasons TVG does not allocate memory for the output buffer on its own.
@@ -75,15 +76,15 @@ class SwCanvas(Canvas):
         :param thorvg.base.Colorspace cs: The colorspace value defining the way the 32-bits colors should be read/written.
 
         :return:
-            - Result.INVALID_ARGUMENTS An invalid canvas or buffer pointer passed or one of the ``stride``, ``w`` or ``h`` being zero.
             - Result.INSUFFICIENT_CONDITION if the canvas is performing rendering. Please ensure the canvas is synced.
             - Result.NOT_SUPPORTED The software engine is not supported.
         :rtype: thorvg_python.base.Result
-        :return: A pointer to the allocated memory block of the size ``stride`` x ``h``.
+        :return: The allocated memory block of the size ``stride`` x ``h``.
         :rtype: ctypes.Array[ctypes.c_uint32]
 
         .. warning::
-            Do not access ``buffer`` during Canvas_draw() - Canvas_sync(). It should not be accessed while the engine is writing on it.
+            Do not access ``buffer`` during ``Canvas_draw()`` - ``Canvas_sync()``.
+            It should not be accessed while the engine is writing on it.
 
         .. seealso:: Colorspace
         """
@@ -115,7 +116,7 @@ class SwCanvas(Canvas):
         self.cs = cs
         return result
 
-    def get_pillow(self, pil_mode: str = "RGBA") -> "Image.Image":
+    def get_pillow(self, pil_mode: str = "RGBA") -> Image.Image:
         """Gets Pillow Image from buffer of canvas
 
         :param str pil_mode: Color mode of Pillow Image. Defaults to RGBA

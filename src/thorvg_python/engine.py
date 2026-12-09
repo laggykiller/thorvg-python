@@ -1,17 +1,17 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
 import os
 import sys
 import sysconfig
 from types import TracebackType
-from typing import List, Optional, Tuple, Type
 
 from .base import Result
 
 
 def _load_lib_with_prefix_suffix(
     lib_prefix: str, lib_suffix: str
-) -> Optional[ctypes.CDLL]:
+) -> ctypes.CDLL | None:
     package_dir = os.path.dirname(__file__)
     thorvg_lib_name = lib_prefix + "thorvg" + lib_suffix
     thorvg_lib_path_local = os.path.join(package_dir, thorvg_lib_name)
@@ -29,7 +29,7 @@ def _load_lib_with_prefix_suffix(
         return None
 
 
-def _load_lib(thorvg_lib_path: Optional[str] = None) -> Optional[ctypes.CDLL]:
+def _load_lib(thorvg_lib_path: str | None = None) -> ctypes.CDLL | None:
     if thorvg_lib_path:
         try:
             return ctypes.cdll.LoadLibrary(thorvg_lib_path)
@@ -46,7 +46,7 @@ def _load_lib(thorvg_lib_path: Optional[str] = None) -> Optional[ctypes.CDLL]:
     if lib:
         return lib
 
-    lib_suffixes: List[str] = []
+    lib_suffixes: list[str] = []
     shlib_suffix = sysconfig.get_config_var("SHLIB_SUFFIX")
     if isinstance(shlib_suffix, str):
         lib_suffixes.append(shlib_suffix)
@@ -79,14 +79,14 @@ class Engine:
 
     def __init__(
         self,
-        thorvg_lib_path: Optional[str] = None,
+        thorvg_lib_path: str | None = None,
         threads: int = 0,
     ) -> None:
         self.threads = threads
         self._load_lib(thorvg_lib_path)
         self.init_result = self.init(threads)
 
-    def _load_lib(self, thorvg_lib_path: Optional[str] = None) -> None:
+    def _load_lib(self, thorvg_lib_path: str | None = None) -> None:
         if thorvg_lib_path is None:
             if THORVG_LIB is None:
                 raise OSError("Could not load thorvg library")
@@ -104,14 +104,14 @@ class Engine:
         if self.thorvg_lib:
             self.term()
 
-    def __enter__(self) -> "Engine":
+    def __enter__(self) -> "Engine":  # noqa
         return self
 
     def __exit__(
         self,
-        exc_type: Optional[Type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> None:
         if self.thorvg_lib:
             self.term()
@@ -119,19 +119,19 @@ class Engine:
     def init(self, threads: int) -> Result:
         """Initializes TVG engines.
 
-        ThorVG requires an active runtime environment to operate.
-        Internally, it utilizes a task scheduler to efficiently parallelize rendering operations.
-        You can specify the number of worker threads using the ``threads`` parameter.
-        During initialization, ThorVG will spawn the specified number of threads.
+        Sets up the internal task scheduler and launches the specified
+        number of worker threads for parallel rendering operations.
 
-        :param int threads: The number of additional threads used to perform rendering. Zero indicates only the main thread is to be used.
+        :param int threads: The number of worker threads to create. A value of 0 disables worker threads.
 
         :rtype: thorvg_python.base.Result
 
         .. note::
-            The initializer uses internal reference counting to track multiple calls.
-            The number of threads is fixed on the first call to Engine.init()
-            and cannot be changed in subsequent calls.
+            Initialization is reference-counted. Each successful call increments the reference count.
+            The worker thread count is determined by the first successful initialization and remains
+            unchanged until the engine is fully terminated.
+        .. warning::
+            Each Engine.init() call must be paired with a Engine.term() call on the same thread.
         .. seealso:: Engine.term()
         """
         self.thorvg_lib.tvg_engine_init.argtypes = [ctypes.c_uint32]
@@ -141,18 +141,23 @@ class Engine:
     def term(self) -> Result:
         """Terminates TVG engines.
 
-        Cleans up resources and stops any internal threads initialized by Engine.init().
+        Releases internal resources and shuts down worker threads initialized by Engine.init().
 
-        :return: Result.INSUFFICIENT_CONDITION Returned if there is nothing to terminate (e.g., Engine.init() was not called).
+        :return: Result.INSUFFICIENT_CONDITION If the engine is not initialized.
         :rtype: thorvg_python.base.Result
 
+        .. note::
+            Initialization is reference-counted. Each call to @ref tvg_engine_term() decrements the reference count,
+            and the engine is fully terminated only when the count reaches zero.
+        .. warning::
+            Each Engine.init() call must be paired with a Engine.term() call on the same thread.
         .. seealso:: Engine.init()
         """
         self.thorvg_lib.tvg_engine_term.argtypes = []
         self.thorvg_lib.tvg_engine_term.restype = Result
         return self.thorvg_lib.tvg_engine_term()
 
-    def version(self) -> Tuple[Result, int, int, int, Optional[str]]:
+    def version(self) -> tuple[Result, int, int, int, str | None]:
         """
         Retrieves the version of the TVG engine.
 

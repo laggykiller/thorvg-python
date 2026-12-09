@@ -1,8 +1,9 @@
-#!/usr/bin/env python3
-import ctypes
-from typing import Optional
+from __future__ import annotations
 
-from ..base import CanvasPointer, PaintPointer, Result
+import ctypes
+from typing import Sequence
+
+from ..base import CanvasPointer, PaintPointer, Region, Result
 from ..engine import Engine
 from ..paint import Paint
 
@@ -39,7 +40,7 @@ class Canvas:
 
     def add(
         self,
-        paint: "Paint",
+        paint: Paint,
     ) -> Result:
         """Adds a paint object to the canvas for rendering.
 
@@ -49,7 +50,7 @@ class Canvas:
 
         :param thorvg_python.paint.Paint paint: A handle to the paint object to be rendered.
 
-        :return: TVG_RESULT_INSUFFICIENT_CONDITION If the canvas is not in a valid state to accept new paints.
+        :return: Result.INSUFFICIENT_CONDITION If the canvas is not in a valid state to accept new paints.
         :rtype: thorvg_python.base.Result
 
         ..note:: Ownership of the ``paint`` object is transferred to the canvas upon
@@ -77,7 +78,7 @@ class Canvas:
     def insert(
         self,
         target: Paint,
-        at: Optional[Paint],
+        at: Paint | None,
     ) -> Result:
         """Inserts a paint object into the canvas root scene.
 
@@ -92,7 +93,7 @@ class Canvas:
             which ``target`` will be inserted. If ``None``, ``target`` is
             appended to the end of the root scene.
 
-        :return: TVG_RESULT_INSUFFICIENT_CONDITION If the canvas is not in a valid state to accept new paints.
+        :return: Result.INSUFFICIENT_CONDITION If the canvas is not in a valid state to accept new paints.
         :rtype: thorvg_python.base.Result
 
         ..note:: Ownership of the ``paint`` object is transferred to the canvas upon
@@ -128,7 +129,7 @@ class Canvas:
 
     def remove(
         self,
-        paint: Optional[Paint] = None,
+        paint: Paint | None = None,
     ) -> Result:
         """Removes a paint object from the root scene.
 
@@ -139,7 +140,6 @@ class Canvas:
         :param Optional[thorvg_python.paint.Paint] paint: Paint object to be removed from the root scene.
             If ``None``, remove all the paints from the root scene.
 
-        :return: Result.INVALID_ARGUMENT An invalid CanvasPointer.
         :rtype: thorvg_python.base.Result
 
         .. seealso:: Canvas.add()
@@ -171,8 +171,7 @@ class Canvas:
         since the last update. It ensures that the canvas state is ready for accurate rendering.
 
         :return:
-            - TVG_RESULT_INVALID_ARGUMENT An invalid CanvasPointer.
-            - TVG_RESULT_INSUFFICIENT_CONDITION The canvas is not properly prepared.
+            - Result.INSUFFICIENT_CONDITION The canvas is not properly prepared.
               This may occur if the canvas target has not been set or if the update is called during drawing.
               Call Canvas.sync() before trying.
         :rtype: thorvg_python.base.Result
@@ -199,10 +198,9 @@ class Canvas:
         :param clear: If ``true``, clears the target buffer to zero before drawing.
 
         :return:
-            - TVG_RESULT_INVALID_ARGUMENT An invalid CanvasPointer.
-            - TVG_RESULT_INSUFFICIENT_CONDITION The canvas is not properly prepared.
+            - Result.INSUFFICIENT_CONDITION The canvas is not properly prepared.
               This may occur if the canvas target has not been set or if the update is called during drawing.
-              without calling Canvas.sync() in between.
+              without calling ``Canvas.sync()`` in between.
         :rtype: thorvg_python.base.Result
 
         .. note::
@@ -212,7 +210,7 @@ class Canvas:
             Drawing may be performed asynchronously if the thread count is greater than zero.
             To ensure the drawing process is complete, call sync() afterwards.
         .. note::
-            If the canvas has not been updated prior to Canvas.draw(), it may implicitly perform Canvas.update()
+            If the canvas has not been updated prior to ``Canvas.draw()``, it may implicitly perform Canvas.update()
 
         .. seealso:: Canvas.sync()
         .. seealso:: Canvas.update()
@@ -228,9 +226,8 @@ class Canvas:
         """Guarantees that drawing task is finished.
 
         The Canvas rendering can be performed asynchronously. To make sure that rendering is finished,
-        the Canvas.sync() must be called after the Canvas.draw() regardless of threading.
+        the ``Canvas.sync()`` must be called after the ``Canvas.draw()`` regardless of threading.
 
-        :return: TVG_RESULT_INVALID_ARGUMENT An invalid CanvasPointer.
         :rtype: thorvg_python.base.Result
 
         .. seealso:: Canvas.draw()
@@ -241,6 +238,66 @@ class Canvas:
         self.thorvg_lib.tvg_canvas_sync.restype = Result
         return self.thorvg_lib.tvg_canvas_sync(
             self._canvas,
+        )
+
+    def get_dirty_regions_cnt(self) -> int:
+        """Returns the number of dirty regions of the canvas.
+
+        :return: The number of regions available for retrieval, or zero if ``Canvas._canvas`` is ``None``.
+        .. note::
+            This function must be called after ``Canvas.draw()`` and before ``Canvas.sync()``.
+        .. note::
+            If the active rendering backend does not support ``EngineOption.SMART_RENDER``, this function returns 1.
+        .. note::
+            Experimental API
+
+        .. seealso:: Canvas.get_dirty_regions()
+        """
+        self.thorvg_lib.tvg_canvas_get_dirty_regions_cnt.argtypes = [
+            CanvasPointer,
+        ]
+        self.thorvg_lib.tvg_canvas_get_dirty_regions_cnt.restype = ctypes.c_uint32
+        return self.thorvg_lib.tvg_canvas_get_dirty_regions_cnt(
+            self._canvas,
+        )
+
+    def get_dirty_regions(self, cnt: int) -> tuple[Result, Sequence[Region]]:
+        """Retrieves the dirty regions of the canvas.
+
+        :param cnt: The number of ``Region`` elements that the array can hold.
+
+        :return: Result.INSUFFICIENT_CONDITION If called outside the interval after ``Canvas.draw()`` and before ``Canvas.sync()``.
+        :rtype: thorvg_python.base.Result
+        :return: An array to receive the dirty regions
+        :rtype: ctypes.Array[thorvg_python.base.Region]
+
+        .. note::
+            This function must be called after ``Canvas.draw()`` and before ``Canvas.sync()``.
+        .. note::
+            If the active rendering backend does not support ``EngineOption.SMART_RENDER``,
+            a single region covering the entire render target is returned.
+        .. note::
+            Experimental API
+
+        .. seealso:: Canvas.get_dirty_regions_cnt()
+        """
+        region_arr_type = Region * cnt
+        region_arr = region_arr_type()
+        self.thorvg_lib.tvg_canvas_get_dirty_regions.argtypes = [
+            CanvasPointer,
+            ctypes.POINTER(Region),
+            ctypes.c_uint32,
+        ]
+        self.thorvg_lib.tvg_canvas_get_dirty_regions.restype = Result
+        result = self.thorvg_lib.tvg_canvas_get_dirty_regions(
+            self._canvas,
+            region_arr,
+            cnt,
+        )
+
+        return (
+            result,
+            list(region_arr),
         )
 
     def set_viewport(
@@ -262,9 +319,7 @@ class Canvas:
         :param w: The width of the rectangle.
         :param h: The height of the rectangle.
 
-        :return:
-            - Result.INVALID_ARGUMENT An invalid CanvasPointer.
-            - Result.INSUFFICIENT_CONDITION If the canvas is not in a synced state.
+        :return: Result.INSUFFICIENT_CONDITION If the canvas is not in a synced state.
         :rtype: thorvg_python.base.Result
 
         .. seealso:: Canvas.sync()

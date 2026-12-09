@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+from __future__ import annotations
+
 import ctypes
-from typing import Any, Optional, Tuple
+from typing import Any
 
 from ..base import CanvasPointer, Colorspace, EngineOption, Result
 from ..engine import Engine
@@ -20,7 +21,7 @@ class GlCanvas(Canvas):
     """
 
     def __init__(
-        self, engine: Engine, op: EngineOption, canvas: Optional[CanvasPointer] = None
+        self, engine: Engine, op: EngineOption, canvas: CanvasPointer | None = None
     ):
         self.engine = engine
         self.thorvg_lib = engine.thorvg_lib
@@ -63,7 +64,7 @@ class GlCanvas(Canvas):
         w: int,
         h: int,
         cs: Colorspace = Colorspace.ABGR8888,
-    ) -> Tuple[Result]:
+    ) -> tuple[Result]:
         """Sets the drawing target for rasterization.
 
         This function specifies the drawing target where the rasterization will occur. It can target
